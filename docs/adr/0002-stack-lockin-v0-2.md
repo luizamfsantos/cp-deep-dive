@@ -1,6 +1,6 @@
 # ADR 0002 — Tool-stack lock-in for plan v0.2
 
-**Status:** accepted
+**Status:** accepted (Kotlin parts superseded by ADR-0005)
 **Date:** 2026-04-19
 **Deciders:** maintainer, Claude
 

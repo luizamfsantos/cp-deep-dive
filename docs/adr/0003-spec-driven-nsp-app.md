@@ -1,6 +1,6 @@
 # ADR 0003 — Spec-driven development for the NSP app
 
-**Status:** accepted
+**Status:** accepted (Kotlin parts superseded by ADR-0005)
 **Date:** 2026-04-19
 **Deciders:** maintainer, Claude
 

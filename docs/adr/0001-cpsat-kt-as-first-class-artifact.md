@@ -1,6 +1,6 @@
 # ADR 0001 — `cpsat-kt` as a first-class artifact
 
-**Status:** accepted
+**Status:** superseded-by-ADR-0005
 **Date:** 2026-04-19
 **Deciders:** maintainer, Claude
 

@@ -1,6 +1,6 @@
 # ADR 0004 — Dual-language parity (Python + Kotlin in every chapter)
 
-**Status:** accepted
+**Status:** superseded-by-ADR-0005
 **Date:** 2026-04-19
 **Deciders:** maintainer, Claude
 
