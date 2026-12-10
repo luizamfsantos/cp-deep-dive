@@ -195,13 +195,13 @@ private const val USAGE = """Usage: runner
 """
 
 /**
- * Walk up from the current working directory to locate `CLAUDE.md`, which
+ * Walk up from the current working directory to locate `.git`, which
  * marks the repo root. Falls back to `.` if nothing matches.
  */
 private fun defaultProjectRoot(): File {
     var d: File? = File(".").absoluteFile.canonicalFile
     while (d != null) {
-        if (File(d, "CLAUDE.md").exists()) return d
+        if (File(d, ".git").exists()) return d
         d = d.parentFile
     }
     return File(".").absoluteFile

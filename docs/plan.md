@@ -2,7 +2,7 @@
 
 **Version:** v0.2 (locked — full scaffold complete, Chapter 1 open)
 **Last updated:** 2026-04-19
-**Owner:** the maintainer (author) + Claude Code (pair)
+**Owner:** the maintainer (author)
 
 This is the living roadmap. The repo is fully scaffolded: `libs/cpsat-kt/` v0.1.0 (41/41 tests green), all 18 chapter MDs under `docs/chapters/`, Python + Kotlin + Web apps in `apps/`, `specs/nsp-app/` skeleton (unlocked, fills in Ch. 14), 4 ADRs, CI, and NSP toy data. **Chapter 1 is open — start at [`chapters/01-what-is-cp.md`](chapters/01-what-is-cp.md).** Mark chapters done here as you complete them.
 
@@ -31,7 +31,7 @@ Per-chapter structure stays the same throughout:
 - **Deliverable** — files committed; a small PR-sized change
 - **Self-check** — 3–5 questions you should be able to answer without help
 - **Approx. time** — rough estimate; we recalibrate as we go
-- **Reading** — which knowledge docs to read (we always read the relevant `overview.md` first, then QMD-query for depth)
+- **Reading** — which knowledge docs to read (we always read the relevant `overview.md` first, then search the knowledge docs for depth)
 
 End of each phase: short retrospective + plan-refresh commit.
 
@@ -496,10 +496,6 @@ Built incrementally:
 ```
 cp-deep-dive/
 ├── README.md                    <- canonical entry point
-├── CLAUDE.md
-├── AGENTS.md
-├── claude-memory/               <- mirror of canonical Claude memory (synced via post-commit hook)
-├── .mcp.json
 ├── docs/
 │   ├── overview.md
 │   ├── plan.md                  <- this file
@@ -543,10 +539,7 @@ cp-deep-dive/
 
 ## 8. What's already in the repo (Phase 0 + 0.5 ✅)
 
-- Repo skeleton + `CLAUDE.md` + README + AGENTS + `.gitignore`
-- `.mcp.json` with QMD HTTP at `localhost:8181`
-- `.claude/memory/` symlink plumbing + 6 memory files
-- QMD collection `cp-deep-dive-docs` indexed on `docs/`
+- Repo skeleton + README + `.gitignore`
 - 7 knowledge docs under `docs/knowledge/`: cp-theory, cp-sat (overview + python-vs-kotlin), cpsat-kt (design doc), minizinc, nurse-scheduling, ecosystem
 - **`libs/cpsat-kt/` v0.1.0** — full DSL (10 Kotlin source files) + 41/41 tests passing + README/CHANGELOG/LICENSE
 - **All 18 chapter MDs** (`docs/chapters/01-*.md` … `18-*.md`) — teaching-ladder structure

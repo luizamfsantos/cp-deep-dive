@@ -2,7 +2,7 @@
 
 **Purpose:** become a practitioner of Constraint Programming / Constraint Optimization, using the Nurse Scheduling Problem as the running use case, with Google OR-Tools CP-SAT via **Python** and an idiomatic **Kotlin DSL we build ourselves** (`cpsat-kt`), plus **MiniZinc** as a teaching companion.
 
-This file is the always-loaded anchor used by Claude Code. The human entry point for the repo is [`../README.md`](../README.md). For the living plan see [`plan.md`](plan.md). For deep knowledge see [`knowledge/`](knowledge/) (QMD-indexed).
+This file is a short summary of the project. The entry point for the repo is [`../README.md`](../README.md). For the living plan see [`plan.md`](plan.md). For deep knowledge see [`knowledge/`](knowledge/).
 
 ## The field in one paragraph
 
@@ -40,7 +40,7 @@ Detailed plan with chapter-by-chapter breakdown: [`plan.md`](plan.md).
 
 ## Knowledge base
 
-Deep-dive notes already in the repo (indexed by QMD — ask about any topic and I'll pull the right file):
+Deep-dive notes already in the repo:
 
 - [`knowledge/cp-theory/overview.md`](knowledge/cp-theory/overview.md) — ELI5 CP primer, CSP vs COP, how solvers work (propagation + search + LCG), global constraints, CP vs MILP vs SAT comparison, 12-source bibliography.
 - [`knowledge/cp-sat/overview.md`](knowledge/cp-sat/overview.md) — OR-Tools CP-SAT reference: install, core API, constraints table, scheduling primitives, search tuning, best practices.

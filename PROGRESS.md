@@ -8,9 +8,7 @@ your commits and grow with your notes.
 > **How to use it.** Fork the repo, clone your fork, open `PROGRESS.md` in
 > your editor or directly on GitHub, and tick boxes / fill in dates and notes
 > as you go. Commit your progress on your own branch (e.g. `learn/<your-name>`)
-> so you keep a history. If you are working with Claude Code (or any LLM
-> agent) attached to the repo, ask it to "update PROGRESS.md with what I just
-> finished" — the agent can edit this file directly.
+> so you keep a history.
 
 ## Learner profile
 

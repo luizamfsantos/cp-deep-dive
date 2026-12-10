@@ -42,4 +42,3 @@ the repo `spec-nsp-app-v1.0`. Subsequent changes require an explicit spec amendm
 ## References
 - `specs/nsp-app/` — the spec folder skeleton
 - `docs/plan.md` Chapter 14 — the chapter that produces the locked spec
-- `CLAUDE.md` "Spec maintenance" autonomous-behaviour rule

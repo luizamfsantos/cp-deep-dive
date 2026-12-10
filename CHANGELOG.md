@@ -21,7 +21,7 @@ app (FastAPI + Ktor + Vite/React).
 
 - `docs/plan.md` — 18-chapter learning roadmap (v0.2)
 - `docs/overview.md` — always-loaded project summary
-- `docs/knowledge/` — reference encyclopedia indexed by QMD:
+- `docs/knowledge/` — reference encyclopedia:
   - `cp-theory/`, `cp-sat/`, `cpsat-kt/`, `minizinc/`, `nurse-scheduling/`, `ecosystem/`
 - `docs/chapters/01-..-18-*.md` — per-chapter teaching notes
 - `docs/adr/0001..0004-*.md` — architectural decision records
@@ -54,7 +54,7 @@ app (FastAPI + Ktor + Vite/React).
   (`benchmarks/results/2026-04-baseline/`) for CP-SAT, Choco, Timefold on
   toy-01 and toy-02
 - `.github/workflows/ci.yml` — Python, Kotlin, and Web CI jobs on push & PR
-- Top-level project files: `README.md`, `CLAUDE.md`, `AGENTS.md`,
+- Top-level project files: `README.md`,
   `LICENSE` (Apache-2.0), `NOTICE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
   `SECURITY.md`, `CITATION.cff`, `PROGRESS.md`
 

@@ -39,6 +39,5 @@ where we show raw Java-in-Kotlin once to motivate building the wrapper.
   language, that's interesting; let's understand why."
 
 ## References
-- `CLAUDE.md` "Dual-language parity is mandatory" rule
 - ADR 0001 — `cpsat-kt` first-class artifact (enables idiomatic Kotlin parity)
 - `docs/plan.md` §1 teaching principles

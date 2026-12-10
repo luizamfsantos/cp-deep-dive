@@ -41,7 +41,7 @@ class RunnerSpec : StringSpec({
     "expandInstances resolves glob patterns relative to project root" {
         // Find the repo root from this test by walking up.
         var d = File(".").absoluteFile.canonicalFile
-        while (d != null && !File(d, "CLAUDE.md").exists()) {
+        while (d != null && !File(d, ".git").exists()) {
             d = d.parentFile
         }
         d shouldNotBe null

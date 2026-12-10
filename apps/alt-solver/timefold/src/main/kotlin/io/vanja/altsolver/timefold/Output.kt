@@ -5,8 +5,8 @@ import ai.timefold.solver.core.api.score.buildin.hardsoft.HardSoftScore
 /**
  * Flat `(nurse, day, shift)` triple emitted by every solver in this repo.
  *
- * Keeping a minimal record here (rather than sharing a module) deliberately —
- * see CLAUDE.md's guidance on cross-module coupling in the alt-solver tree.
+ * Keeping a minimal record here (rather than sharing a module) deliberately,
+ * to avoid cross-module coupling in the alt-solver tree.
  * The benchmark harness and the CP-SAT Kotlin port produce records with the
  * same three fields in the same order, so cross-solver diffs stay easy.
  */

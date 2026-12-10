@@ -44,7 +44,6 @@ See [`docs/plan.md`](docs/plan.md) for per-chapter hour targets and
 - [Quick start](#quick-start)
 - [How to learn with this repo](#how-to-learn-with-this-repo)
 - [Track your progress](#track-your-progress)
-- [Using Claude Code (optional but recommended)](#using-claude-code-optional-but-recommended)
 - [Repo layout](#repo-layout)
 - [Tech stack](#tech-stack)
 - [Status](#status)
@@ -188,51 +187,12 @@ Because it's ordinary markdown, you can:
 - edit it in your editor or on GitHub directly;
 - commit it on your own branch (`learn/<you>`) to have a history of your
   progress;
-- ask Claude Code (see below) to "update `PROGRESS.md` with what I just
-  finished" — Claude can edit it the same way you can.
-
-## Using Claude Code (optional but recommended)
-
-This repo was written alongside [Claude Code](https://claude.com/claude-code),
-and is instrumented for agentic collaboration:
-
-- **[`CLAUDE.md`](CLAUDE.md)** declares project-wide rules and routing
-  (where to write docs, which files are authoritative, commit conventions)
-  so Claude behaves consistently across sessions.
-- **[QMD](https://github.com/tobi/qmd)** indexes `docs/knowledge/` so Claude
-  can semantically retrieve chunks instead of reading whole files. The
-  `.mcp.json` in the repo root wires QMD in as an MCP server. A post-commit
-  hook queues maintenance through the shared `ai-qmd` coordinator.
-- **`claude-memory/`** (mirrored from `~/.claude/projects/<slug>/memory/`
-  per machine via `tools/setup-memory-hook.sh`) stores conversation-spanning
-  facts about you and how you like to work. Lives outside `.claude/` because
-  the latter is a hardcoded protected-path prefix that prompts on every edit.
-
-You can absolutely learn the material without any of this — it's all plain
-markdown and code. But with Claude Code attached, you can:
-
-- ask "why does CP-SAT prefer `AddAllowedAssignments` here?" and get an
-  explanation grounded in the current chapter's knowledge docs;
-- paste an error from your exercise attempt and get a focused hint;
-- say "mark Chapter 7 done in PROGRESS.md and open Chapter 8" and have it
-  happen.
-
-Per-machine setup if you want the full experience:
-
-```bash
-./tools/setup-memory-link.sh     # once per machine
-# Requires ai-qmd from the personal dotfiles installation on PATH.
-./tools/setup-qmd-hook.sh        # once per machine
-qmd collection add docs --name cp-deep-dive-docs
-ai-qmd request --root "$PWD" --wait
-```
 
 ## Repo layout
 
 ```
 cp-deep-dive/
 ├── README.md                    ← you are here
-├── CLAUDE.md                    ← project rules + agent routing
 ├── PROGRESS.md                  ← personal learner tracker (fork & fill)
 ├── CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md CITATION.cff
 ├── LICENSE (Apache-2.0) NOTICE
@@ -240,7 +200,7 @@ cp-deep-dive/
 │   ├── overview.md              ← the field in one page
 │   ├── plan.md                  ← 18-chapter roadmap, hours, deliverables
 │   ├── chapters/                ← per-chapter teaching notes
-│   ├── knowledge/               ← reference encyclopedia (QMD-indexed)
+│   ├── knowledge/               ← reference encyclopedia
 │   │   ├── cp-theory/ cp-sat/ cpsat-kt/ minizinc/
 │   │   ├── nurse-scheduling/ ecosystem/
 │   └── adr/                     ← architecture decision records
@@ -257,7 +217,7 @@ cp-deep-dive/
 │   └── alt-solver/              ← Timefold + Choco NSP ports
 ├── benchmarks/                  ← cross-solver benchmark runner + baselines
 ├── data/nsp/                    ← NSP instances (toy + NSPLib + INRC pointers)
-├── tools/                       ← Claude Code + QMD setup scripts
+├── tools/                       ← standalone utilities (schedule validator)
 └── .github/workflows/           ← CI (Python, Kotlin, Web jobs)
 ```
 

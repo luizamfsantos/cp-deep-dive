@@ -28,10 +28,3 @@ Schedule JSON format:
   ]
 }
 ```
-
-### Setup scripts (already on this path)
-
-- `setup-memory-link.sh` — symlink project memory (run once per machine)
-- `setup-qmd-hook.sh` — install QMD post-commit reindex hook (run once per machine)
-- `setup-all.sh` — convenience wrapper that runs every `setup-*.sh` in order
-  and prints what to do next
