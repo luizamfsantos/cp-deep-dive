@@ -1,6 +1,6 @@
 # 03 — Domain Model
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose

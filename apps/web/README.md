@@ -36,7 +36,6 @@ Read at **build time** by Vite (`import.meta.env.VITE_*`).
 | Var                 | Default                  | Used in                          |
 | ------------------- | ------------------------ | -------------------------------- |
 | `VITE_PY_API_URL`   | `http://localhost:8000`  | Python (FastAPI) backend base URL |
-| `VITE_KT_API_URL`   | `http://localhost:8080`  | Kotlin (Ktor 3) backend base URL  |
 
 See [`.env.example`](./.env.example).
 
@@ -48,26 +47,23 @@ app/
 ├── root.tsx                 # HTML shell + QueryClient + BackendProvider
 ├── routes.ts                # RR7 route config
 ├── routes/
-│   ├── _index.tsx           # home (hero + backend toggle)
+│   ├── _index.tsx           # home (hero)
 │   └── health-check.tsx     # pings <base>/health via TanStack Query
 ├── components/
-│   ├── backend-switch.tsx   # python | kotlin toggle
 │   └── ui/                  # shadcn/ui components (button, card, dialog, input)
 └── lib/
     ├── backend.tsx          # BackendContext + provider
     ├── query-client.ts      # QueryClient factory
     └── utils.ts             # shadcn `cn()` helper
 tests/
-├── setup.ts                 # @testing-library/jest-dom registration
-└── backend-switch.test.tsx  # toggle smoke test
+└── setup.ts                 # @testing-library/jest-dom registration
 ```
 
-## Backend toggle
+## Backend
 
-`BackendProvider` exposes `backend`, `setBackend`, and `baseUrl` via the
-`useBackend()` hook. Selection is persisted to `localStorage` so the choice
-survives page reloads. Later phases will use the same context for all
-data-fetching queries (one place to redirect every call to Python or Kotlin).
+`BackendProvider` exposes `backend`, `baseUrl` and `api` via the `useBackend()`
+hook. The base URL comes from `VITE_PY_API_URL`. All data-fetching queries go
+through this one context.
 
 ## Shared API contract
 

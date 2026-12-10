@@ -1,5 +1,7 @@
 # benchmarks/
 
+> The Kotlin benchmark runner and `run-baseline.sh` were removed ([ADR 0005](../docs/adr/0005-drop-kotlin.md)). `results/2026-04-baseline/` is kept as a historical record; the runner that produced it is at tag `kotlin-archive`.
+
 Benchmark results for NSP solvers. Populated starting Chapter 13.
 
 ## Layout
@@ -18,15 +20,12 @@ Expected contents once populated:
 - Wall-clock budgets (time-to-first-feasible, time-to-optimal-or-gap).
 - Parameter sweeps (`num_search_workers`, `linearization_level`,
   `cp_model_presolve`, LNS knobs).
-- How we compare Python vs Kotlin runs (wall-clock should be within noise —
-  the solver is C++ under both).
 - How we compare CP-SAT against MiniZinc-on-Gecode/Chuffed and optionally HiGHS.
 
 ## Reproducibility
 
 Each result file should include:
-- Solver version (`ortools` version for Py, `ortools-java` version for Kt)
-- `cpsat-kt` version (for Kotlin runs)
+- Solver version (`ortools` version)
 - Hardware (CPU model, RAM, OS, kernel)
 - Commit SHA of the repo at run-time
 - Random seed

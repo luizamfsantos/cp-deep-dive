@@ -16,35 +16,14 @@ downstream users comply with those licenses.
 Google OR-Tools CP-SAT
     Upstream: https://github.com/google/or-tools
     License:  Apache License 2.0
-    Used by:  libs/cpsat-kt/ (Kotlin DSL wrapper), apps/py-cp-sat/ (Python
-              bindings via `ortools` on PyPI), apps/kt-cp-sat/ (Java bindings
-              via `com.google.ortools:ortools-java`).
+    Used by:  apps/py-cp-sat/ and apps/py-api/ (Python bindings via
+              `ortools` on PyPI).
 
 MiniZinc
     Upstream: https://github.com/MiniZinc/libminizinc
     License:  Mozilla Public License 2.0
     Used by:  apps/mzn/ (model files consumed by a MiniZinc toolchain
               installed locally by the user).
-
-Kotlin
-    Upstream: https://github.com/JetBrains/kotlin
-    License:  Apache License 2.0
-    Used by:  libs/cpsat-kt/, apps/kt-cp-sat/, apps/kt-api/.
-
-kotlinx.coroutines
-    Upstream: https://github.com/Kotlin/kotlinx.coroutines
-    License:  Apache License 2.0
-    Used by:  libs/cpsat-kt/.
-
-Kotest
-    Upstream: https://github.com/kotest/kotest
-    License:  Apache License 2.0
-    Used by:  libs/cpsat-kt/ (test-only).
-
-Gradle
-    Upstream: https://github.com/gradle/gradle
-    License:  Apache License 2.0
-    Used by:  build systems in libs/cpsat-kt/, apps/kt-cp-sat/, apps/kt-api/.
 
 Python
     Upstream: https://github.com/python/cpython
@@ -65,11 +44,6 @@ Uvicorn
     Upstream: https://github.com/encode/uvicorn
     License:  BSD 3-Clause License
     Used by:  apps/py-api/.
-
-Ktor
-    Upstream: https://github.com/ktorio/ktor
-    License:  Apache License 2.0
-    Used by:  apps/kt-api/.
 
 pytest
     Upstream: https://github.com/pytest-dev/pytest
@@ -130,16 +104,6 @@ Node.js
     Upstream: https://github.com/nodejs/node
     License:  MIT License
     Used by:  apps/web/, apps/shared/ (build-only).
-
-Timefold Solver
-    Upstream: https://github.com/TimefoldAI/timefold-solver
-    License:  Apache License 2.0
-    Used by:  apps/alt-solver/timefold/ (Chapter 18 ecosystem port).
-
-Choco Solver
-    Upstream: https://github.com/chocoteam/choco-solver
-    License:  BSD 4-Clause License
-    Used by:  apps/alt-solver/choco/ (Chapter 18 ecosystem port).
 
 NSPLib benchmark instances
     Upstream: https://www.projectmanagement.ugent.be/research/personnel_scheduling/nsp

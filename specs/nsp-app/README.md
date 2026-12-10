@@ -1,12 +1,12 @@
 # specs/nsp-app — Nurse Scheduling App Specification
 
-**Version:** 1.0 (LOCKED)
-**Status:** LOCKED v1.0
+**Version:** 2.0 (LOCKED; amended from 1.0)
+**Status:** LOCKED v2.0
 **Locked by:** Vanja Petreski
 **Locked on:** 2026-04-19
 **Supersedes:** 0.1 (initial skeletons)
 
-This is the canonical specification for the end-to-end nurse-scheduling web app produced by the `cp-deep-dive` learning project. It is the authoritative contract for `apps/py-api/` (FastAPI), `apps/kt-api/` (Ktor 3), and `apps/web/` (Vite + React 19 + React Router v7). No app code is written that contradicts this spec; divergence requires an amendment (see below).
+This is the canonical specification for the end-to-end nurse-scheduling web app produced by the `cp-deep-dive` learning project. It is the authoritative contract for `apps/py-api/` (FastAPI) and `apps/web/` (Vite + React 19 + React Router v7). No app code is written that contradicts this spec; divergence requires an amendment (see below).
 
 ## Reading order
 
@@ -45,4 +45,5 @@ Amendments must be additive or clarifying. If a change is breaking (removes a re
 | Version | Date | Summary |
 |---|---|---|
 | 0.1 | 2026-04-19 | Initial structure (empty placeholders) |
+| 2.0 | 2026-12-10 | Breaking amendment per [ADR 0005](../../docs/adr/0005-drop-kotlin.md): the Kotlin (Ktor 3) backend is removed. The app is a single FastAPI backend plus the web frontend. US-13, FR-24, FR-25 and AC-24..AC-26 are withdrawn (IDs retired, not reused); FR-23 and AC-29 are reworded for a single backend. |
 | 1.0 | 2026-04-19 | Initial lock, 2026-04-19 — full v1.0 content for all 10 sections. Ratified hard constraints HC-1..HC-8 and soft constraints SC-1..SC-5. Adopted `apps/shared/openapi.yaml` and `apps/shared/schemas/*.schema.json` as wire-format source of truth. |

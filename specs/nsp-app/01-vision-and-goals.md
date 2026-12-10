@@ -1,6 +1,6 @@
 # 01 — Vision and Goals
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Vision
@@ -26,26 +26,22 @@ An operations-research practitioner or CP researcher who wants a reference UI to
 ## Primary use cases
 
 1. **Solve a ward instance end-to-end.** The scheduler uploads a JSON instance, requests a solve with a 60-second budget, watches partial solutions stream in, inspects the final roster, and downloads it as CSV.
-2. **Compare backends on a standard instance.** The learner loads a built-in toy instance, solves it on the Python backend, switches the backend toggle to Kotlin, re-solves, and confirms that both backends produce equivalent-quality output.
+2. *(Withdrawn in v2.0: comparing backends. See ADR 0005.)*
 3. **Diagnose an infeasible instance.** The scheduler uploads an instance with impossible coverage (e.g. more night shifts required than the pool can legally staff), receives an infeasibility report, and sees which hard constraints could not be met.
 4. **Stream partial solutions.** The researcher submits a medium instance with a 5-minute time limit and observes the objective curve improve in real time via the server-sent events stream.
 5. **Validate an instance before submitting.** The learner uploads a malformed JSON file, receives a structured validation error pointing to the offending field, fixes it, and re-uploads.
 6. **Benchmark CP-SAT on a standard NSP instance.** The researcher scripts `curl` against `POST /solve` for an NSPLib-sized instance, records the final `objective`, `gap`, and `solveTimeSeconds`, and compares against published benchmark results.
-7. **Teach CP-SAT from real code.** The learner reads the Python backend's solver module alongside the Kotlin backend's `cpsat-kt` DSL usage to see the same CP-SAT constraints expressed in two idioms.
+7. **Teach CP-SAT from real code.** The learner reads the Python backend's solver module to see how the CP-SAT constraints are expressed.
 
 ## Design principles
 
 ### Deterministic by default
 
-For a given instance, solver parameters, and random seed, the Python and Kotlin backends must produce equivalent-quality schedules. Non-determinism from the solver's parallel search is acceptable only when it is explicitly opted into via a higher `numSearchWorkers` value. When `numSearchWorkers = 1` and `randomSeed` is fixed, each backend's output is reproducible across runs; cross-backend results may differ in assignment shape but not in objective value (HC and SC totals agree, within the parity tolerance defined in FR-24).
+For a given instance, solver parameters, and random seed, the backend must produce a valid, reproducible schedule. Non-determinism from the solver's parallel search is acceptable only when it is explicitly opted into via a higher `numSearchWorkers` value. When `numSearchWorkers = 1` and `randomSeed` is fixed, the output is reproducible across runs.
 
 ### Explainable
 
 Every schedule is accompanied by enough structured metadata — objective value, best bound, solve time, status, violations list — that a reader can understand *why* the output is what it is. Infeasibility reports identify the failing hard constraint family (HC-1..HC-8) rather than returning an opaque "UNSAT". Soft-constraint violations carry human-readable messages and the numeric penalty contribution, so the UI can show "Alice preferred Sunday off, was scheduled for M on day 6 (penalty 5)" instead of an anonymous "objective 138".
-
-### Dual-language parity
-
-The two backends implement the same HTTP contract and produce equivalent output on the same instance. The app is valuable as a teaching artefact precisely because it shows that a non-trivial CP-SAT application can be expressed idiomatically in both Python and Kotlin. Divergence between backends is a bug, not a feature. Idiomatic Kotlin is achieved via the `cpsat-kt` DSL under [`libs/cpsat-kt/`](../../libs/cpsat-kt/); Kotlin code never touches `com.google.ortools.sat.*` directly.
 
 ### Spec-driven
 
@@ -57,7 +53,7 @@ Every feature must pay rent. The app exposes a handful of endpoints, one schema,
 
 ### Modern defaults
 
-The app uses current-generation tooling: JDK 25 LTS, Kotlin 2.1+, Python 3.12+ via `uv`, React 19, React Router v7 framework mode, Vite 6, Tailwind 4, OR-Tools 9.x. Upgrades happen on schedule; the stack does not linger on older versions to preserve compatibility with abandoned environments. Node 22+ is required for the frontend build.
+The app uses current-generation tooling: Python 3.12+ via `uv`, React 19, React Router v7 framework mode, Vite 6, Tailwind 4, OR-Tools 9.x. Upgrades happen on schedule; the stack does not linger on older versions to preserve compatibility with abandoned environments. Node 22+ is required for the frontend build.
 
 ### Observability first
 
@@ -97,9 +93,9 @@ The app is "successful enough to ship" when all of the following are simultaneou
 1. All MUST-priority user stories in [02-user-stories.md](02-user-stories.md) have passing automated acceptance tests.
 2. All hard constraints HC-1..HC-8 and soft constraints SC-1..SC-5 defined in [04-functional-requirements.md](04-functional-requirements.md) are implemented and tested.
 3. Performance targets in [05-non-functional-requirements.md](05-non-functional-requirements.md) are met on reference hardware.
-4. Both backends pass the same contract-test suite described in [09-acceptance-criteria.md](09-acceptance-criteria.md).
+4. The backend passes the contract-test suite described in [09-acceptance-criteria.md](09-acceptance-criteria.md).
 5. The frontend passes automated accessibility scans (axe-core, zero critical issues) on all pages.
-6. `docker compose up` reproduces the full stack (Python backend, Kotlin backend, frontend) end-to-end from a clean checkout.
+6. `docker compose up` reproduces the full stack (Python backend, frontend) end-to-end from a clean checkout.
 7. README documents the run procedure and lists the supported instance format.
 
 Post-v1.0 success will be measured by: number of public forks that adapt the app to a concrete ward, number of issues opened that identify real teaching gaps in the code, and inclusion of the repo as reference material in at least one external CP tutorial.

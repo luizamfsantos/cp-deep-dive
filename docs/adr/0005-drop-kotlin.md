@@ -30,7 +30,7 @@ Removed scope (about 158 files):
 - the Kotlin job in `.github/workflows/ci.yml` and the JDK/Gradle steps in
   `.github/workflows/release.yml`
 
-The deletion itself is a follow-up to this ADR, not part of it.
+The deletion was carried out on 2026-12-10, after this ADR was accepted. The last commit containing the Kotlin code is tagged `kotlin-archive`. Chapters 3 and 18 were deleted and the other chapter numbers were kept; the NSP spec was amended to v2.0.
 
 ## Alternatives considered
 - **Keep Kotlin as optional extra:** rejected — optional code still has to be

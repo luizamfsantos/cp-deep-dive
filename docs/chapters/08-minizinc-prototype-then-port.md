@@ -12,23 +12,22 @@ last_updated: 2026-04-19
 
 Use MiniZinc as a *specification tool*. You will:
 
-1. Write a small **5-nurse × 7-day** Nurse Scheduling Problem in MiniZinc first — no Python, no Kotlin — because the declarative form makes the math obvious and forces you to state every rule before any code.
-2. Port that exact model to CP-SAT in Python and Kotlin (`cpsat-kt`).
-3. Confirm all three implementations agree on the optimum and the assignment.
+1. Write a small **5-nurse × 7-day** Nurse Scheduling Problem in MiniZinc first — no Python — because the declarative form makes the math obvious and forces you to state every rule before any code.
+2. Port that exact model to CP-SAT in Python.
+3. Confirm both implementations agree on the optimum.
 
-By the end, you have a trusted three-way artifact — `.mzn` spec, Python impl, Kotlin impl — for a tiny NSP instance, and the workflow you'll re-use for the real NSP in Phases 4 and 5.
+By the end, you have a trusted two-way artifact — `.mzn` spec and Python impl — for a tiny NSP instance, and the workflow you'll re-use for the real NSP in Phases 4 and 5.
 
 ## 2. Before you start
 
 - Chapters 1–7 complete. MiniZinc installed with CP-SAT backend registered (Ch 7 Appendix A).
-- `cpsat-kt` has AllDifferent on expressions (Ch 4), `solveFlow` (Ch 5), and all globals including `automaton` (Ch 6).
 - Read [`docs/knowledge/nurse-scheduling/overview.md`](../knowledge/nurse-scheduling/overview.md) sections 1–3 (what is NSP, formal model, hard constraints).
 
 ## 3. Concepts introduced
 
 - **Prototype-then-port workflow** — design declaratively, implement imperatively.
 - **Specification-as-code** — the `.mzn` file is the ground truth; implementations must match.
-- **Instance equivalence tests** — given the same inputs, all three implementations produce the same objective and assignment.
+- **Instance equivalence tests** — given the same inputs, both implementations produce the same objective and assignment.
 - **MiniZinc-Python API** — official Python package for driving MiniZinc models programmatically.
 - **Boolean-grid NSP encoding** — `assign[n,d,s] ∈ {0,1}` cube, the simplest NSP model.
 - **Demand vector** — `demand[d,s]` = required nurses for day `d` shift `s`.
@@ -56,10 +55,7 @@ idea
  port to Python CP-SAT  (straight translation)
  |
  v
- port to Kotlin cpsat-kt  (straight translation)
- |
- v
- three-way parity: same obj, same assignment
+ parity: same obj, same assignment
 ```
 
 ## 5. The tiny NSP (5 nurses × 7 days × 3 shifts)
@@ -283,90 +279,13 @@ N3 E _ D _ E _ N
 ...
 ```
 
-## 8. Kotlin port (`apps/kotlin/ch08-nsp-tiny/src/main/kotlin/Main.kt`)
-
-```kotlin
-import io.vanja.cpsat.*
-
-private const val N = 5
-private const val D = 7
-private const val S = 3
-private val DEMAND = Array(D) { IntArray(S) { 1 } }
-private const val MAX_WORK_DAYS = 5
-
-fun main() {
-    val result = cpModel {
-        // assign[n][d][s]
-        val assign = List(N) { n ->
-            List(D) { d ->
-                List(S) { s -> boolVar("a_${n}_${d}_$s") }
-            }
-        }
-        // works[n][d]
-        val works = List(N) { n ->
-            List(D) { d -> intVar("works_${n}_$d", 0..1) }
-        }
-        for (n in 0 until N) for (d in 0 until D) {
-            constraint { works[n][d] eq sum(assign[n][d]) }
-        }
-
-        // HC1: coverage
-        for (d in 0 until D) for (s in 0 until S) {
-            constraint {
-                sum((0 until N).map { n -> assign[n][d][s] }) eq DEMAND[d][s].toLong()
-            }
-        }
-
-        // HC2: at most 1 shift/day (redundant but explicit)
-        for (n in 0 until N) for (d in 0 until D) {
-            constraint { works[n][d] le 1L }
-        }
-
-        // HC3: no day-after-night
-        for (n in 0 until N) for (d in 0 until D - 1) {
-            constraint { assign[n][d][2] + assign[n][d + 1][0] le 1L }
-        }
-
-        // HC4: max working days
-        for (n in 0 until N) {
-            constraint {
-                sum((0 until D).map { d -> works[n][d] }) le MAX_WORK_DAYS.toLong()
-            }
-        }
-
-        // Objective
-        val maxShifts = intVar("max_shifts", 0..D)
-        for (n in 0 until N) {
-            constraint {
-                val allShifts = (0 until D).flatMap { d -> (0 until S).map { s -> assign[n][d][s] } }
-                sum(allShifts) le maxShifts
-            }
-        }
-        minimize { maxShifts }
-    }.solveBlocking { numSearchWorkers = 8 }
-
-    when (result) {
-        is SolveResult.Optimal, is SolveResult.Feasible -> {
-            val obj = (result as? SolveResult.Optimal)?.objective
-                ?: (result as SolveResult.Feasible).objective
-            println("max_shifts = $obj")
-            // schedule print omitted for brevity; see solutions/ for full version
-        }
-        else -> println("no solution: $result")
-    }
-}
-```
-
-*Note on `sum`*: `cpsat-kt` v0.1 exposes `sum(List<LinearExpr>)`. If in your local copy `sum(List<BoolVar>)` doesn't work because of Kotlin's variance rules, add an overload `fun sum(bools: Iterable<BoolVar>): LinearExpr = sum(bools.map { it as LinearExpr })` — or fix the generic signature to accept `Iterable<out LinearExpr>`. That's a one-line library improvement; commit it before the chapter code.
-
-## 9. Three-way parity
+## 9. Parity check
 
 Write `apps/python/ch08-nsp-tiny/parity.py` that:
 
 1. Runs the Python solver; records `(obj, schedule)`.
 2. Invokes `minizinc --solver com.google.or-tools nsp.mzn nsp.dzn` via subprocess; parses its output.
-3. (Optionally) invokes the Kotlin jar via `java -jar apps/kotlin/ch08-nsp-tiny/build/libs/*.jar`; parses its output.
-4. Asserts all three objectives equal.
+3. Asserts both objectives equal.
 
 ```python
 import subprocess, json, re
@@ -379,22 +298,14 @@ def run_minizinc(mzn, dzn):
     match = re.search(r"max_shifts = (\d+)", out)
     return int(match.group(1))
 
-def run_kotlin():
-    out = subprocess.check_output(
-        ["java", "-jar", "apps/kotlin/ch08-nsp-tiny/build/libs/ch08-nsp-tiny-all.jar"],
-        text=True)
-    match = re.search(r"max_shifts = (\d+)", out)
-    return int(match.group(1))
-
 py_obj, _ = solve_tiny_nsp()
 mz_obj = run_minizinc("apps/mzn/ch08-nsp-tiny/nsp.mzn", "apps/mzn/ch08-nsp-tiny/nsp.dzn")
-kt_obj = run_kotlin()
-print(f"Python: {py_obj}, MiniZinc: {mz_obj}, Kotlin: {kt_obj}")
-assert py_obj == mz_obj == kt_obj, "Parity failure!"
+print(f"Python: {py_obj}, MiniZinc: {mz_obj}")
+assert py_obj == mz_obj, "Parity failure!"
 print("Parity OK.")
 ```
 
-Expected: `max_shifts = 5` for all three.
+Expected: `max_shifts = 5` for both.
 
 ## 10. Integration patterns: two ways to use MiniZinc from code
 
@@ -438,24 +349,24 @@ print("assign =", result["assign"])
 **Lossy / not direct.**
 
 - `forall + set comprehensions with `where` conditions` that depend on *variables* (not parameters) — these need custom reifications.
-- MiniZinc's `array[X, Y] of var int` multi-dim arrays — Python CP-SAT uses nested lists; Kotlin uses nested lists or flat arrays. Indexing math transfers but the storage differs.
+- MiniZinc's `array[X, Y] of var int` multi-dim arrays — Python CP-SAT uses nested lists or flat arrays. Indexing math transfers but the storage differs.
 - Search annotations (`solve :: int_search([...], first_fail, indomain_min)`) — not portable to CP-SAT's native API; its search strategy is its own thing.
 
 **Rule.** If your `.mzn` uses only linear constraints, globals, and reified booleans, porting is mechanical. If it uses advanced features (tuples, sets of int as decision variables, search annotations), budget more time for the port.
 
 ## 12. Comparison & takeaways
 
-| Aspect | `.mzn` | Python CP-SAT | Kotlin `cpsat-kt` |
-|---|---|---|---|
-| Lines (for this model) | ~50 | ~60 | ~65 |
-| Time to write from scratch | ~15 min | ~25 min | ~25 min |
-| Debuggability | low (flattened output opaque) | high (print any variable) | high |
-| Integration with app | subprocess / MzN-Python | native | native |
-| Runnable on 5 solvers | yes | no (CP-SAT only) | no (CP-SAT only) |
+| Aspect | `.mzn` | Python CP-SAT |
+| --- | --- | --- |
+| Lines (for this model) | ~50 | ~60 |
+| Time to write from scratch | ~15 min | ~25 min |
+| Debuggability | low (flattened output opaque) | high (print any variable) |
+| Integration with app | subprocess / MzN-Python | native |
+| Runnable on 5 solvers | yes | no (CP-SAT only) |
 
 **Key insight.** *Writing the spec in MiniZinc is a forcing function for clarity.* If you can't write the rule in 1-2 lines of MiniZinc, it's probably a rule that needs decomposition. This alone often catches fuzzy requirements before they become coding bugs.
 
-**Secondary insight.** *Parity testing is cheap insurance.* Once you have the `.mzn`, running it in parallel with your Python/Kotlin impls on a handful of instances catches bugs no unit test could find. Wire this into CI for all NSP instances once you have more than a toy.
+**Secondary insight.** *Parity testing is cheap insurance.* Once you have the `.mzn`, running it in parallel with your Python impls on a handful of instances catches bugs no unit test could find. Wire this into CI for all NSP instances once you have more than a toy.
 
 **Tertiary insight.** *Don't wait to drop MiniZinc as a runtime dependency.* Use it during design. Ship the CP-SAT port. The `.mzn` stays in the repo as living documentation, regenerated if the rules change.
 
@@ -477,9 +388,9 @@ MiniZinc: `solve minimize max_shifts - 0.001 * bonus` works for small coefficien
 
 ### Exercise 8.2 — Unequal demand
 
-**Problem.** Change the demand so night shifts need 1 nurse but day shifts need 2. Total slots becomes 7 × (2+1+1) = 28. With 5 nurses × 5 max days = 25 max assignments. The model becomes infeasible. Confirm (a) MiniZinc reports `UNSATISFIABLE`, (b) Python CP-SAT reports `INFEASIBLE`, (c) Kotlin reports `SolveResult.Infeasible`.
+**Problem.** Change the demand so night shifts need 1 nurse but day shifts need 2. Total slots becomes 7 × (2+1+1) = 28. With 5 nurses × 5 max days = 25 max assignments. The model becomes infeasible. Confirm (a) MiniZinc reports `UNSATISFIABLE` and (b) Python CP-SAT reports `INFEASIBLE`.
 
-**Acceptance criteria:** all three agree that no solution exists.
+**Acceptance criteria:** both agree that no solution exists.
 
 <details><summary>Hint</summary>
 
@@ -489,14 +400,14 @@ Change `demand = array2d(...)` to `[2,1,1, 2,1,1, ...]`. Increase `max_work_days
 
 ### Exercise 8.3 — Port two more HC rules
 
-**Problem.** Add two more hard constraints to the MiniZinc, then port to Python and Kotlin:
+**Problem.** Add two more hard constraints to the MiniZinc, then port to Python:
 
 - **HC5 — Min 2 rest days per week.** Each nurse: `sum of days off >= 2` per 7-day block.
 - **HC6 — No 3 consecutive nights.** For each nurse: the sub-array `assign[n, d, 2] for d in 1..D` has no three 1's in a row.
 
 Re-run and confirm the new objective.
 
-**Acceptance criteria:** all three implementations agree. Python and Kotlin can use either sliding-window sum or Automaton for HC6 — try both and compare.
+**Acceptance criteria:** MiniZinc and Python agree. Python can use either sliding-window sum or Automaton for HC6 — try both and compare.
 
 <details><summary>Hint</summary>
 
@@ -530,9 +441,9 @@ for (N, D) in [(5, 7), (6, 7), (7, 14)]:
 
 ### Exercise 8.5 — Parity-test harness as a pytest
 
-**Problem.** Wrap the §9 parity check in a pytest that asserts all three implementations return the same objective for the 5×7 instance.
+**Problem.** Wrap the §9 parity check in a pytest that asserts both implementations return the same objective for the 5×7 instance.
 
-**Acceptance criteria:** `uv run pytest -v` passes; failing the Kotlin run (by modifying the model) makes the test fail.
+**Acceptance criteria:** `uv run pytest -v` passes; changing the Python model so it is wrong makes the test fail.
 
 <details><summary>Hint</summary>
 
@@ -568,11 +479,11 @@ Use MiniZinc at runtime when: (a) users pick the solver (benchmark harness, acad
 
 </details>
 
-**Q4.** Why is "parity test across three implementations" stronger than "unit tests on one implementation"?
+**Q4.** Why is "parity test across two implementations" stronger than "unit tests on one implementation"?
 
 <details><summary>Answer</summary>
 
-A unit test can pass in all three implementations *while the model itself is wrong* — they all agree on the wrong answer. Parity across a declarative spec (MiniZinc) and two imperative impls (Python, Kotlin) catches porting bugs specifically: if the Python adds a constraint the `.mzn` doesn't, the objectives diverge. It catches what unit tests can't: *transcription errors between the spec and the implementation*. Not a replacement for unit tests — a complement.
+A unit test can pass *while the model itself is wrong*. Parity across a declarative spec (MiniZinc) and an imperative impl (Python) catches porting bugs specifically: if the Python adds a constraint the `.mzn` doesn't, the objectives diverge. It catches what unit tests can't: *transcription errors between the spec and the implementation*. Not a replacement for unit tests — a complement.
 
 </details>
 
@@ -588,7 +499,7 @@ Three reasons: (1) readability — `works[n,d] <= 1` reads like the constraint's
 
 You have a reproducible workflow: **MiniZinc spec → CP-SAT port → parity check**. You'll use it for every non-trivial NSP variant in Phases 4 and 5.
 
-Chapter 9 leaves NSP for a chapter and tours **scheduling primitives**: `IntervalVar`, `NoOverlap`, `Cumulative`, `OptionalInterval` — the machinery for job-shop scheduling. You'll extend `cpsat-kt` with the interval DSL, which the full NSP will use in Phase 5.
+Chapter 9 leaves NSP for a chapter and tours **scheduling primitives**: `IntervalVar`, `NoOverlap`, `Cumulative`, `OptionalInterval` — the machinery for job-shop scheduling.
 
 ## 16. Further reading
 

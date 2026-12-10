@@ -1,8 +1,7 @@
 # CP-SAT: Deep Overview
 
-A foundational reference for learning Google OR-Tools' CP-SAT solver in both Python and Kotlin. Targets OR-Tools **v9.15.6755** (released 2026-01-12 / PyPI 2026-01-14), the current stable as of April 2026.
+A foundational reference for learning Google OR-Tools' CP-SAT solver in Python. Targets OR-Tools **v9.15.6755** (released 2026-01-12 / PyPI 2026-01-14), the current stable as of April 2026.
 
-> **Kotlin note.** This document covers the underlying Java API (which is the only JVM binding OR-Tools ships). In `cp-deep-dive`, Kotlin code does **not** call `com.google.ortools.sat.*` directly — it goes through **[`cpsat-kt`](../cpsat-kt/overview.md)**, our idiomatic Kotlin DSL wrapper. Read this file to understand what the solver does; read the `cpsat-kt` overview for how to use it from Kotlin.
 
 ---
 
@@ -42,7 +41,7 @@ pip install "ortools==9.15.6755"
 - Import path: `from ortools.sat.python import cp_model`.
 - PyPI: <https://pypi.org/project/ortools/>.
 
-### Java (and Kotlin, via the Java bindings)
+### Java (reference only)
 
 Maven:
 
@@ -54,17 +53,9 @@ Maven:
 </dependency>
 ```
 
-Gradle (Kotlin DSL):
-
-```kotlin
-dependencies {
-    implementation("com.google.ortools:ortools-java:9.15.6755")
-}
-```
 
 - Artifact coordinate: <https://central.sonatype.com/artifact/com.google.ortools/ortools-java/9.15.6755>.
 - Minimum JDK: **Java 11** (9.15 builds target JDK 11 bytecode; native runtime libs bundled per-platform in the jar).
-- Kotlin: **no official Kotlin bindings exist**. You use the Java classes directly; Kotlin just calls them. Version 1.9+ works fine. (Optional) write thin extension functions / a small DSL to get idiomatic Kotlin. No maintained `ortools-kotlin` package.
 
 ### Sanity-check install
 
@@ -85,36 +76,25 @@ public class Check {
 }
 ```
 
-```kotlin
-// Kotlin
-import com.google.ortools.Loader
-import com.google.ortools.sat.CpSolver
-
-fun main() {
-    Loader.loadNativeLibraries()
-    println(CpSolver())
-}
-```
-
 ---
 
 ## 3. Core API Concepts
 
 CP-SAT uses a **model-builder** pattern. You never manipulate the solver's internal state directly — you describe the problem into a `CpModel`, then hand it to a `CpSolver`. Under the hood, `CpModel` is a thin typed wrapper over the `CpModelProto` protobuf; this is why the model is freely *cloneable, serializable, and inspectable*.
 
-| Concept | Python | Java / Kotlin |
-|---|---|---|
-| Problem container | `cp_model.CpModel()` | `new CpModel()` |
-| Solver | `cp_model.CpSolver()` | `new CpSolver()` |
-| Integer variable | `model.new_int_var(lb, ub, name)` | `model.newIntVar(lb, ub, name)` |
-| Integer var from domain | `model.new_int_var_from_domain(Domain.from_values([1,3,5]), "x")` | `model.newIntVarFromDomain(Domain.fromValues(new long[]{1,3,5}), "x")` |
-| Boolean variable | `model.new_bool_var("b")` | `model.newBoolVar("b")` |
-| Constant | `model.new_constant(42)` | `model.newConstant(42)` |
-| Interval (fixed duration) | `model.new_fixed_size_interval_var(start, 5, "i")` | `model.newFixedSizeIntervalVar(start, 5, "i")` |
-| Interval (variable) | `model.new_interval_var(start, size, end, "i")` | `model.newIntervalVar(start, size, end, "i")` |
-| Optional interval | `model.new_optional_interval_var(start, size, end, present, "i")` | `model.newOptionalIntervalVar(start, size, end, present, "i")` |
-| Linear expression | `2*x + 3*y` (operator-overloaded) | `LinearExpr.weightedSum(new IntVar[]{x,y}, new long[]{2,3})` |
-| Negation of a literal | `~b` or `b.Not()` | `b.not()` |
+| Concept | Python |
+| --- | --- |
+| Problem container | `cp_model.CpModel()` |
+| Solver | `cp_model.CpSolver()` |
+| Integer variable | `model.new_int_var(lb, ub, name)` |
+| Integer var from domain | `model.new_int_var_from_domain(Domain.from_values([1,3,5]), "x")` |
+| Boolean variable | `model.new_bool_var("b")` |
+| Constant | `model.new_constant(42)` |
+| Interval (fixed duration) | `model.new_fixed_size_interval_var(start, 5, "i")` |
+| Interval (variable) | `model.new_interval_var(start, size, end, "i")` |
+| Optional interval | `model.new_optional_interval_var(start, size, end, present, "i")` |
+| Linear expression | `2*x + 3*y` (operator-overloaded) |
+| Negation of a literal | `~b` or `b.Not()` |
 
 Python exploits operator overloading heavily: `model.add(2*x + 3*y <= 10)` Just Works. Java has no operator overloading, so you always build a `LinearExpr` (via `LinearExpr.newBuilder()`, `LinearExpr.sum(...)`, `LinearExpr.weightedSum(...)`, `LinearExpr.term(x, 2)`, `LinearExpr.affine(x, 2, 3)`) and call `addLessOrEqual`, `addEquality`, `addGreaterOrEqual`.
 
@@ -337,20 +317,20 @@ Source: <https://github.com/google/or-tools/blob/stable/ortools/sat/sat_paramete
 
 ---
 
-## 7. Python vs Java / Kotlin
+## 7. Python vs Java
 
 ### Naming & ergonomics
 
-| Aspect | Python | Java / Kotlin |
-|---|---|---|
-| Naming convention | `snake_case` (`new_int_var`, `add_all_different`) | `camelCase` (`newIntVar`, `addAllDifferent`) |
-| Linear expressions | Operator overloading (`2*x + 3*y <= 5`) | `LinearExpr.weightedSum`, `LinearExpr.sum`, `LinearExpr.newBuilder()` |
-| Negation | `~lit` or `lit.Not()` | `lit.not()` |
-| Accessing values | `solver.value(x)`, `solver.boolean_value(b)` | `solver.value(x)`, `solver.booleanValue(b)` |
-| Solution callback | subclass `CpSolverSolutionCallback`, override `on_solution_callback` | same class name, override `onSolutionCallback` |
-| Setup | `import` and go | **Must call `Loader.loadNativeLibraries()` once** before any OR-Tools use, or you get `UnsatisfiedLinkError`. |
-| Parameters | `solver.parameters.max_time_in_seconds = 10` | `solver.getParameters().setMaxTimeInSeconds(10)` (uses the `SatParameters` protobuf builder) |
-| Variable arrays | Python lists of `IntVar` | `IntVar[]` arrays; helpers take arrays, not `List<IntVar>` |
+| Aspect | Python |
+| --- | --- |
+| Naming convention | `snake_case` (`new_int_var`, `add_all_different`) |
+| Linear expressions | Operator overloading (`2*x + 3*y <= 5`) |
+| Negation | `~lit` or `lit.Not()` |
+| Accessing values | `solver.value(x)`, `solver.boolean_value(b)` |
+| Solution callback | subclass `CpSolverSolutionCallback`, override `on_solution_callback` |
+| Setup | `import` and go |
+| Parameters | `solver.parameters.max_time_in_seconds = 10` |
+| Variable arrays | Python lists of `IntVar` |
 
 ### Sharp edges in Java
 
@@ -358,31 +338,6 @@ Source: <https://github.com/google/or-tools/blob/stable/ortools/sat/sat_paramete
 - `LinearExpr` objects are immutable — use `LinearExprBuilder` (`LinearExpr.newBuilder()`) to build up sums conditionally.
 - `IntVar` is not a number — you can't do `x + 1`. Wrap via `LinearExpr.affine(x, 1, 1)` or a builder.
 - `BoolVar` extends `IntVar` but has `.not()` returning a `Literal`. Most `addBoolOr` / `addImplication` etc. take `Literal[]`, not `BoolVar[]` — at the call site you usually just pass bool vars, but negations require `.not()`.
-
-### Kotlin idioms (unofficial)
-
-There are no published Kotlin bindings; you use `ortools-java` as a plain dependency. Common patterns teams adopt:
-
-- Tiny operator overloads for `LinearExpr`:
-  ```kotlin
-  import com.google.ortools.sat.IntVar
-  import com.google.ortools.sat.LinearExpr
-
-  operator fun IntVar.times(c: Long): LinearExpr = LinearExpr.term(this, c)
-  operator fun IntVar.plus(o: IntVar): LinearExpr =
-      LinearExpr.newBuilder().add(this).add(o).build()
-  ```
-- `inline fun CpModel.intVar(range: LongRange, name: String) = newIntVar(range.first, range.last, name)` — Kotlin-friendly factories.
-- A small `fun cpModel(block: CpModel.() -> Unit): CpModel` DSL wrapper.
-- Use `solver.parameters { ... }` extension:
-  ```kotlin
-  inline fun CpSolver.parameters(block: SatParameters.Builder.() -> Unit) {
-      val b = parameters.toBuilder().apply(block).build()
-      // reflection/reassign if needed, or use getParameters().setXxx inline
-  }
-  ```
-
-Kotlin users often just accept Java-style verbosity for CP-SAT code — it stays close to docs and examples on developers.google.com.
 
 ---
 
@@ -635,7 +590,6 @@ CP-SAT is deterministic **per seed + workers combination**. `num_search_workers 
   - Python: <https://github.com/google/or-tools/tree/stable/ortools/sat/samples> (`*_sat.py`)
   - Python domain examples: <https://github.com/google/or-tools/tree/stable/examples/python> (34 `*_sat.py` files incl. `flexible_job_shop_sat.py`, `rcpsp_sat.py`, `shift_scheduling_sat.py`, `bus_driver_scheduling_sat.py`, `cover_rectangle_sat.py`)
   - Java: <https://github.com/google/or-tools/tree/stable/examples/java> (plus per-sample `*Sat.java` files under `ortools/sat/samples`)
-  - **No Kotlin samples** — Kotlin consumers use the Java jar unchanged.
 - Parameters (authoritative): <https://github.com/google/or-tools/blob/stable/ortools/sat/sat_parameters.proto>
 - Releases: <https://github.com/google/or-tools/releases>
 - PyPI: <https://pypi.org/project/ortools/>

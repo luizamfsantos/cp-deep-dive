@@ -21,7 +21,8 @@ repo.
 **One exception:** AI may be used to carry out the Kotlin removal described in
 ADR 0005. That covers deleting the Kotlin code and updating the docs, CI and
 spec that refer to it. Once that work has landed, the exception is spent and
-the policy applies without exceptions.
+the policy applies without exceptions. The removal landed on 2026-12-10, so the
+exception is spent as of that commit.
 
 ## Alternatives considered
 - **AI for explanations only:** rejected — the maintainer wants to build the

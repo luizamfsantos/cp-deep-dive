@@ -1,9 +1,7 @@
 # apps/shared — NSP API contract
 
-Contract-first artifacts shared by the two NSP backends
-(`apps/py-api/`, `apps/kt-api/`) and the web UI (`apps/web/`). Both backends
-implement this contract identically so the UI can switch between them with a
-toggle.
+Contract-first artifacts shared by the NSP backend
+(`apps/py-api/`) and the web UI (`apps/web/`).
 
 > This package is a **stub** at v0.1.0. The complete, versioned contract is
 > produced in Chapter 14 (`specs/nsp-app/`) and locked before Phase 7
@@ -47,7 +45,7 @@ this catches malformed refs, unknown keywords, and type mismatches early.
 
 - The `NspInstance` shape here is the canonical one. When `data/nsp/` lands
   with toy instances + loaders, its `data/nsp/schema.json` is this file (copy
-  or symlink), so that `apps/py-api/` and `apps/kt-api/` parse the same
+  or symlink), so that `apps/py-api/` parses the same
   payload and `tools/validate-schedule.py` remains useful end-to-end.
 - `shiftId` is a free-form string so instances from `toy`, `nsplib`, and
   `inrc2` can coexist without a global shift enumeration.
@@ -61,7 +59,6 @@ this catches malformed refs, unknown keywords, and type mismatches early.
 ## Future (Chapter 14)
 
 - Full contract lock with acceptance criteria per endpoint.
-- Generate TS client (for `apps/web/`), Pydantic models (for `py-api`), and
-  `kotlinx.serialization` data classes (for `kt-api`) from this file.
+- Generate TS client (for `apps/web/`), and Pydantic models (for `py-api`) from this file.
 - Add auth, rate-limit, and idempotency headers per
   [`docs/plan.md`](../../docs/plan.md) Phase 7.

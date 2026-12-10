@@ -19,15 +19,12 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import { Separator } from "~/components/ui/separator";
 import { Skeleton } from "~/components/ui/skeleton";
 import { ErrorDisplay } from "~/components/error-display";
 import { useApi, useBackend } from "~/lib/backend";
 import { queryKeys } from "~/lib/query-keys";
 import { getExampleById } from "~/lib/examples";
-import type { Backend } from "~/lib/backend";
 import type { NspInstance, SolveRequest } from "~/lib/types";
-import { BackendSwitch } from "~/components/backend-switch";
 
 export function meta({ params }: Route.MetaArgs) {
   return [
@@ -230,8 +227,6 @@ export default function SolveConfig() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                <BackendFieldRow backend={backend} />
-                <Separator />
                 <div className="grid gap-4 sm:grid-cols-3">
                   <NumberField
                     id="maxTimeSeconds"
@@ -358,21 +353,6 @@ function NumberField({
         {...props}
       />
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function BackendFieldRow({ backend }: { backend: Backend }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/20 px-3 py-2">
-      <div className="flex flex-col">
-        <Label className="text-sm">Backend</Label>
-        <p className="text-xs text-muted-foreground">
-          Currently <span className="font-mono">{backend}</span>. The solve is
-          dispatched to that backend; switch here if needed.
-        </p>
-      </div>
-      <BackendSwitch />
     </div>
   );
 }

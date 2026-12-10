@@ -1,9 +1,8 @@
 # py-api — FastAPI NSP backend
 
-Python half of the NSP app's twin backends (see
-[`docs/plan.md`](../../docs/plan.md) Phase 7 / Chapter 15). Kotlin twin lives at
-`apps/kt-api/`. Both implement the same `apps/shared/openapi.yaml` v1.0
-contract.
+Backend of the NSP app (see
+[`docs/plan.md`](../../docs/plan.md) Phase 7 / Chapter 15). It implements the
+`apps/shared/openapi.yaml` v1.0 contract.
 
 The CP-SAT solver lives in the `nsp-core` library at
 `apps/py-cp-sat/nsp-core/`. This service routes all solve work through

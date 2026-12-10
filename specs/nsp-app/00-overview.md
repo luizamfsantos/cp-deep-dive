@@ -1,11 +1,11 @@
 # 00 — Overview
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## What this app is
 
-The Nurse Scheduling App ("the app") is an open, self-contained web application that accepts a Nurse Scheduling Problem (NSP) instance as JSON, solves it using Google OR-Tools CP-SAT, and returns a roster that respects a fixed set of hard and soft constraints. It ships with two backends — a Python backend (FastAPI) and a Kotlin backend (Ktor 3) — that implement an identical HTTP contract, plus a single React 19 + React Router v7 frontend that can switch between them. The app exists primarily as a teaching artefact for the `cp-deep-dive` learning project: its public surface is small, its internals are deliberately legible, and every feature traces back to a constraint-programming concept the project teaches.
+The Nurse Scheduling App ("the app") is an open, self-contained web application that accepts a Nurse Scheduling Problem (NSP) instance as JSON, solves it using Google OR-Tools CP-SAT, and returns a roster that respects a fixed set of hard and soft constraints. It ships with a Python backend (FastAPI) that implements an HTTP contract described by OpenAPI, plus a single React 19 + React Router v7 frontend. The app exists primarily as a teaching artefact for the `cp-deep-dive` learning project: its public surface is small, its internals are deliberately legible, and every feature traces back to a constraint-programming concept the project teaches.
 
 The running example through the learning project is a realistic ward-scheduling problem: a handful of nurses, a short horizon of days, two or three shift types, coverage requirements, forbidden shift transitions, contract hours, and soft preferences. The app is designed to scale cleanly from that toy scale up through standard benchmark sizes (NSPLib small, INRC-II `n030w4`) while staying easy to read and extend.
 
@@ -20,7 +20,7 @@ The NSP is one of the most thoroughly studied problems in Operations Research. S
 | Input format | JSON conforming to `nsp-instance.schema.json` |
 | Output format | JSON `Schedule` + on-demand CSV export |
 | Concurrency | Asynchronous solves, Server-Sent Events streaming |
-| Deployment | Single-node, Docker Compose, three services (py-api, kt-api, web) |
+| Deployment | Single-node, Docker Compose, two services (py-api, web) |
 | Licence | Apache 2.0 |
 
 ## In-scope
@@ -32,8 +32,7 @@ The NSP is one of the most thoroughly studied problems in Operations Research. S
 5. Export a schedule as CSV.
 6. Report hard-constraint infeasibility with a structured explanation of which requirements could not be met.
 7. Support all eight hard constraints HC-1..HC-8 and all five soft constraints SC-1..SC-5 defined in [04-functional-requirements.md](04-functional-requirements.md).
-8. Offer a runtime toggle between the Python backend and the Kotlin backend; results must be equivalent-quality on the same instance.
-9. Expose structured health and version endpoints for operational visibility.
+8. Expose structured health and version endpoints for operational visibility.
 10. Persist instances and solve jobs to local SQLite storage on either backend.
 
 ## Out-of-scope
@@ -80,33 +79,30 @@ The app is successful when all of the following hold on reference hardware (mode
 | Solve a medium instance (30 nurses, 28 days, 3 shifts) to first feasible | < 10 seconds |
 | Solve a large instance (100 nurses, 28 days, 3 shifts) to a solution within 1 % optimality gap | < 60 seconds (with `numSearchWorkers = 8`) |
 | API p95 latency on non-solve endpoints | < 200 ms |
-| Backend parity: same instance on Python and Kotlin backends | Objective within ±5 % or identical coverage |
 | Accessibility | Passes axe-core automated scan with zero critical issues on all pages |
-| Dual-backend integration tests | Both backends pass the same contract test suite |
 
 Success criteria that cannot be measured by an automated test are operationalised in [09-acceptance-criteria.md](09-acceptance-criteria.md) as manual walk-throughs with scripted steps.
 
 ### What success does not mean
 
-The success criteria above deliberately do not include: integration with a hospital information system, support for arbitrary custom constraints, optimality proofs within any fixed budget for all benchmark sizes, or bit-for-bit schedule identity between backends. These are interesting research questions but fall outside the v1.0 teaching scope.
+The success criteria above deliberately do not include: integration with a hospital information system, support for arbitrary custom constraints, optimality proofs within any fixed budget for all benchmark sizes, or bit-for-bit schedule reproducibility across solver versions. These are interesting research questions but fall outside the v1.0 teaching scope.
 
 ## Stack summary
 
 | Layer | Choice | Version pin |
 |---|---|---|
 | Solver | Google OR-Tools CP-SAT | 9.x (latest stable at lock time) |
-| Python backend | FastAPI + Uvicorn + Pydantic v2 | Python 3.12+ |
-| Kotlin backend | Ktor 3 + Kotlinx Serialization + `cpsat-kt` DSL | JDK 25 LTS, Kotlin 2.1+ |
+| Backend | FastAPI + Uvicorn + Pydantic v2 | Python 3.12+ |
 | Frontend | Vite + React 19 + React Router v7 (framework mode) + TanStack Query 5 + Tailwind 4 + shadcn/ui | Node 22+ |
-| Persistence | SQLite via SQLModel (Python) / Exposed (Kotlin) | SQLite 3.45+ |
+| Persistence | SQLite via SQLModel | SQLite 3.45+ |
 | Schema format | JSON Schema 2020-12 | — |
 | API description | OpenAPI 3.1 | [`/apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml) |
 | Containerisation | Docker Compose for local development | Docker 24+ |
-| CI | GitHub Actions; per-backend test matrix | — |
+| CI | GitHub Actions | — |
 
-The rationale for these choices is recorded in [ADR 0002](../../docs/adr/0002-app-stack.md) (to be authored alongside `apps/` scaffolding; see `docs/plan.md` Chapter 15). Key trade-offs in the choice:
+The rationale for these choices is recorded in [ADR 0002](../../docs/adr/0002-stack-lockin-v0-2.md). Key trade-offs in the choice:
 
-- **Why two backends.** The project's pedagogical goal is to show CP-SAT idiomatically in both Python and Kotlin. The `cpsat-kt` DSL (under [`libs/cpsat-kt/`](../../libs/cpsat-kt/)) wraps OR-Tools' Java bindings so the Kotlin backend reads naturally without dropping into `com.google.ortools.sat.*` directly.
+- **Why one backend.** An earlier version of this spec had a second Kotlin backend; it was removed by [ADR 0005](../../docs/adr/0005-drop-kotlin.md). The contract in `apps/shared/openapi.yaml` stays language-neutral, so another backend can be added later through a new ADR.
 - **Why SQLite, not Postgres.** For teaching-scale data, SQLite is zero-install, transactional, and fits the single-node deployment model. The schema is documented such that a Postgres migration is mechanical.
 - **Why SSE, not WebSockets.** Partial solutions are strictly one-directional (server to client); SSE is simpler to reason about, works through more HTTP intermediaries, and has first-class browser support without a library.
 
@@ -114,14 +110,14 @@ The rationale for these choices is recorded in [ADR 0002](../../docs/adr/0002-ap
 
 The canonical data shapes live in two places:
 
-- [`/data/nsp/schema.json`](../../data/nsp/schema.json) — the toy-style instance format used by chapter code in `apps/py-cp-sat/` and `apps/kt-cp-sat/`. This is the "teaching" schema.
+- [`/data/nsp/schema.json`](../../data/nsp/schema.json) — the toy-style instance format used by chapter code in `apps/py-cp-sat/`. This is the "teaching" schema.
 - [`/apps/shared/schemas/`](../../apps/shared/schemas/) — the app's wire schemas (`nsp-instance`, `schedule`, `solve-request`, `solve-response`). These are the "production" schemas.
 
 The app accepts either schema on upload (with a small adapter for the toy form), but stores and returns the wire schema canonically. See [08-data-model.md](08-data-model.md) for the adapter contract.
 
 ## Relationship to the learning project
 
-This app is the capstone of the `cp-deep-dive` curriculum. Chapters 1–13 teach constraint programming using CP-SAT in Python and Kotlin (via the `cpsat-kt` DSL); Chapter 14 locks this spec; Chapters 15–18 build the app incrementally against this spec without modifying it unless an amendment is issued. See [`/docs/plan.md`](../../docs/plan.md) for the full roadmap and [`/docs/knowledge/nurse-scheduling/overview.md`](../../docs/knowledge/nurse-scheduling/overview.md) for domain background.
+This app is the capstone of the `cp-deep-dive` curriculum. Chapters 1–13 teach constraint programming using CP-SAT in Python; Chapter 14 locks this spec; Chapters 15–17 build the app incrementally against this spec without modifying it unless an amendment is issued. See [`/docs/plan.md`](../../docs/plan.md) for the full roadmap and [`/docs/knowledge/nurse-scheduling/overview.md`](../../docs/knowledge/nurse-scheduling/overview.md) for domain background.
 
 ## How to read the rest of this spec
 

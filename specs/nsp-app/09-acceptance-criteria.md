@@ -1,6 +1,6 @@
 # 09 — Acceptance Criteria
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -200,35 +200,27 @@ The authoritative "is it done?" checklist for v1.0. Every functional requirement
 **Verifies:** FR-22.
 **Tested via:** integration.
 
-## AC-24: Both backends serve the same OpenAPI
+## AC-24: Backend serves the checked-in OpenAPI
 
-**Given** both backends are running.
-**When** the test fetches `/openapi.yaml` from each.
+**Given** the backend is running.
+**When** the test fetches `/openapi.yaml`.
 **Then** the response bytes are byte-for-byte identical to the checked-in `apps/shared/openapi.yaml`.
 **Verifies:** FR-23, FR-28.
 **Tested via:** integration.
 
-## AC-25: Backend parity on toy-02
+## AC-25: *(Withdrawn in v2.0)*
 
-**Given** `toy-02` is loaded into both backends.
-**When** the test solves it on both with identical `params` (including `randomSeed = 42`).
-**Then** both backends return `status = "optimal"`; their `objective` values agree within ±5 % **or** the coverage (by `(day, shiftId)` count) is identical.
-**Verifies:** FR-24.
-**Tested via:** integration.
+Backend parity on toy-02. Removed with the Kotlin backend ([ADR 0005](../../docs/adr/0005-drop-kotlin.md)). The ID is retired.
 
-## AC-26: Frontend backend selector persists
+## AC-26: *(Withdrawn in v2.0)*
 
-**Given** the user is on the Python backend.
-**When** the user selects "Kotlin" and reloads the page.
-**Then** the header still shows "Kotlin"; subsequent requests go to `http://localhost:8080`.
-**Verifies:** FR-25.
-**Tested via:** e2e.
+Frontend backend selector persistence. Removed with the Kotlin backend. The ID is retired.
 
 ## AC-27: Health endpoint is live
 
 **Given** the backend process is running.
 **When** the test requests `GET /health`.
-**Then** the response is HTTP 200 with body `{"status": "ok", "service": "py-api"|"kt-api"}` within 200 ms.
+**Then** the response is HTTP 200 with body `{"status": "ok", "service": "py-api"}` within 200 ms.
 **Verifies:** FR-26.
 **Tested via:** integration.
 
@@ -242,7 +234,7 @@ The authoritative "is it done?" checklist for v1.0. Every functional requirement
 
 ## AC-29: Served OpenAPI matches checked-in file
 
-**Given** both backends are running.
+**Given** the backend is running.
 **When** the test fetches `/openapi.yaml`.
 **Then** the bytes match `apps/shared/openapi.yaml`.
 **Verifies:** FR-28.
@@ -284,7 +276,7 @@ The authoritative "is it done?" checklist for v1.0. Every functional requirement
 
 **Given** a clean repository checkout.
 **When** the test runs `docker compose up -d` and polls each service's `/health`.
-**Then** all three services (py-api, kt-api, web) respond with 200 within 60 seconds.
+**Then** both services (py-api, web) respond with 200 within 60 seconds.
 **Verifies:** NFR-06, NFR-17.
 **Tested via:** e2e.
 
@@ -344,7 +336,7 @@ All of the following must be true before the `spec-nsp-app-v1.0` tag is pushed a
 
 - [ ] Every MUST-priority functional requirement (FR-01..FR-28) has a passing automated test or a completed manual walk-through.
 - [ ] Every non-functional requirement (NFR-01..NFR-17) has a passing automated or scripted manual check.
-- [ ] Both backends pass the same contract-test suite (AC-24, AC-25, AC-29).
+- [ ] The backend passes the contract-test suite (AC-24, AC-29).
 - [ ] `docker compose up` reproduces the stack from a clean checkout (AC-34, AC-40).
 - [ ] The schedule CSV exports correctly (AC-18).
 - [ ] Accessibility scans are clean (AC-39).

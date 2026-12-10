@@ -17,7 +17,7 @@ _Fill in once when you start._
 - Name / handle:
 - Started on (YYYY-MM-DD):
 - Background (prior CP / OR / solver experience):
-- Primary language you already know well (Python / Kotlin / both / neither):
+- Primary language you already know well (Python / other / neither):
 - Goal for this curriculum (career / research / hobby / specific project):
 
 ## Time budget at a glance
@@ -27,49 +27,46 @@ varies by prior exposure.
 
 | Phase | Chapters | Target hours |
 |---|---|---|
-| 0 — setup | 01 | 2 |
-| 1 — intuition & vocabulary | 02, 03 | 7 |
+| 1 — intuition & vocabulary | 01, 02 | 5 |
 | 2 — core modelling | 04, 05, 06 | 9 |
 | 3 — bridges | 07, 08 | 4 |
 | 4 — scheduling patterns | 09, 10 | 6 |
 | 5 — NSP v1→v2→v3 | 11, 12, 13 | 14 |
-| 6 — the `cpsat-kt` library | 14 | 4 |
+| 6 — spec-driven app design | 14 | 4 |
 | 7 — production app | 15, 16, 17 | 15 |
-| 8 — ecosystem | 18 | 5 |
 | — exercises (across phases) | | +20-30 |
 | — reading (papers, docs) | | +5-10 |
-| **Total** | | **~100-120 h** |
+| **Total** | | **~90-110 h** |
+
+Chapters 3 and 18 were Kotlin-only and were removed ([ADR 0005](docs/adr/0005-drop-kotlin.md)); the other numbers are unchanged.
 
 ## Chapter tracker
 
 For each chapter:
 - tick **Read**  when you finished the chapter's `docs/chapters/NN-*.md`
 - tick **Python** when you ran the chapter's `apps/py-cp-sat/chNN-*/` code
-- tick **Kotlin** when you ran the chapter's `apps/kt-cp-sat/chNN-*/` code
 - tick **Exercises** once you have a working answer for every exercise
 - fill **Hours** with the number of hours you spent on this chapter
 - use **Notes** for questions, "aha" moments, gotchas you want to remember
 
-| # | Chapter | Read | Python | Kotlin | Exercises | Hours | Notes |
-|---|---|---|---|---|---|---|---|
-| 01 | Environment & tooling | [ ] | [ ] | [ ] | n/a |  |  |
-| 02 | Hello CP-SAT | [ ] | [ ] | [ ] | [ ] |  |  |
-| 03 | Variables, domains, constraints | [ ] | [ ] | [ ] | [ ] |  |  |
-| 04 | Classic puzzles | [ ] | [ ] | [ ] | [ ] |  |  |
-| 05 | Optimization (knapsack, bin-packing) | [ ] | [ ] | [ ] | [ ] |  |  |
-| 06 | Global constraints | [ ] | [ ] | [ ] | [ ] |  |  |
-| 07 | Introducing MiniZinc | [ ] | [ ] | [ ] | [ ] |  |  |
-| 08 | MiniZinc → CP-SAT port | [ ] | [ ] | [ ] | [ ] |  |  |
-| 09 | Job-shop scheduling | [ ] | [ ] | [ ] | [ ] |  |  |
-| 10 | Shift scheduling primer | [ ] | [ ] | [ ] | [ ] |  |  |
-| 11 | NSP v1 — hard constraints | [ ] | [ ] | [ ] | [ ] |  |  |
-| 12 | NSP v2 — soft constraints | [ ] | [ ] | [ ] | [ ] |  |  |
-| 13 | NSP v3 — scaling & benchmarks | [ ] | [ ] | [ ] | [ ] |  |  |
-| 14 | `cpsat-kt` internals | [ ] | n/a | [ ] | [ ] |  |  |
-| 15 | FastAPI + Ktor backends | [ ] | [ ] | [ ] | [ ] |  |  |
-| 16 | Web UI (Vite + React) | [ ] | n/a | n/a | [ ] |  |  |
-| 17 | Containerize & deploy | [ ] | [ ] | [ ] | [ ] |  |  |
-| 18 | Ecosystem (Timefold, Choco) | [ ] | [ ] | [ ] | [ ] |  |  |
+| # | Chapter | Read | Python | Exercises | Hours | Notes |
+|---|---|---|---|---|---|---|
+| 01 | What is constraint programming? | [ ] | n/a | n/a |  |  |
+| 02 | Hello, CP-SAT | [ ] | [ ] | [ ] |  |  |
+| 04 | Classic puzzles | [ ] | [ ] | [ ] |  |  |
+| 05 | Optimization: objectives, bounds | [ ] | [ ] | [ ] |  |  |
+| 06 | Global constraints tour | [ ] | [ ] | [ ] |  |  |
+| 07 | MiniZinc tour | [ ] | n/a | [ ] |  |  |
+| 08 | MiniZinc prototype, then port | [ ] | [ ] | [ ] |  |  |
+| 09 | Job-shop scheduling | [ ] | [ ] | [ ] |  |  |
+| 10 | Calendar, shifts, transitions | [ ] | [ ] | [ ] |  |  |
+| 11 | NSP v1 — hard constraints | [ ] | [ ] | [ ] |  |  |
+| 12 | NSP v2 — soft constraints, fairness | [ ] | [ ] | [ ] |  |  |
+| 13 | NSP v3 — benchmarks & tuning | [ ] | [ ] | [ ] |  |  |
+| 14 | Spec-driven design | [ ] | n/a | [ ] |  |  |
+| 15 | FastAPI backend | [ ] | [ ] | [ ] |  |  |
+| 16 | Web UI (Vite + React) | [ ] | n/a | [ ] |  |  |
+| 17 | Containerize & deploy | [ ] | [ ] | [ ] |  |  |
 
 ## Exercise log
 
@@ -112,13 +109,10 @@ At the end of each phase, write a short paragraph:
 ### After Phase 5 (NSP)
 
 
-### After Phase 6 (`cpsat-kt`)
+### After Phase 6 (spec)
 
 
 ### After Phase 7 (app)
-
-
-### After Phase 8 (ecosystem)
 
 
 ## Finished

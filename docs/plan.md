@@ -1,33 +1,32 @@
 # cp-deep-dive — Learning & Execution Plan
 
-**Version:** v0.2 (locked — full scaffold complete, Chapter 1 open)
+**Version:** v0.3 (Kotlin removed per [ADR 0005](adr/0005-drop-kotlin.md); chapters 3 and 18 removed, other numbers unchanged)
 **Last updated:** 2026-04-19
 **Owner:** the maintainer (author)
 
-This is the living roadmap. The repo is fully scaffolded: `libs/cpsat-kt/` v0.1.0 (41/41 tests green), all 18 chapter MDs under `docs/chapters/`, Python + Kotlin + Web apps in `apps/`, `specs/nsp-app/` skeleton (unlocked, fills in Ch. 14), 4 ADRs, CI, and NSP toy data. **Chapter 1 is open — start at [`chapters/01-what-is-cp.md`](chapters/01-what-is-cp.md).** Mark chapters done here as you complete them.
+This is the living roadmap. The repo is scaffolded: 16 chapter MDs under `docs/chapters/` (chapters 3 and 18 were Kotlin-only and are gone), Python + Web apps in `apps/`, `specs/nsp-app/` skeleton (unlocked, fills in Ch. 14), 6 ADRs, CI, and NSP toy data. Chapters, specs and ADRs 0001–0004 were written when Kotlin was in scope; where they still mention it, ADR 0005 wins. **Chapter 1 is open — start at [`chapters/01-what-is-cp.md`](chapters/01-what-is-cp.md).** Mark chapters done here as you complete them.
 
 ---
 
 ## 0. Shape of the journey
 
-We climb a ladder from "never touched a solver" to "can design, model, tune, and ship a real constraint-optimization application." The ladder has **8 phases** and **18 chapters**. Each chapter fits in one sitting (1–4 hours), ends with runnable dual-language code, and builds on the previous one.
+We climb a ladder from "never touched a solver" to "can design, model, tune, and ship a real constraint-optimization application." The ladder has **7 phases** and **16 chapters** (numbers 3 and 18 are retired). Each chapter fits in one sitting (1–4 hours), ends with runnable code, and builds on the previous one.
 
 ```
 Phase 1  CP theory (ELI5 → vocab)             ch. 1       (1 chapter)
-Phase 2  CP-SAT basics + build cpsat-kt       ch. 2-6     (5 chapters)
+Phase 2  CP-SAT basics                        ch. 2, 4-6  (4 chapters)
 Phase 3  MiniZinc (declarative viewpoint)     ch. 7-8     (2 chapters)
 Phase 4  Scheduling primitives                ch. 9-10    (2 chapters)
 Phase 5  Nurse Scheduling (I → III)           ch. 11-13   (3 chapters)
 Phase 6  Spec-driven app design               ch. 14      (1 chapter — write & LOCK spec)
 Phase 7  End-to-end application               ch. 15-17   (3 chapters)
-Phase 8  Ecosystem port + mastery retro       ch. 18      (1 chapter)
 ```
 
 Per-chapter structure stays the same throughout:
 
 - **Goal** — what you can do at the end that you couldn't before
 - **New concepts** — vocabulary & mental models introduced
-- **Hands-on** — the code we write together (Python + Kotlin via `cpsat-kt` + MiniZinc where relevant)
+- **Hands-on** — the code we write together (Python + MiniZinc where relevant)
 - **Deliverable** — files committed; a small PR-sized change
 - **Self-check** — 3–5 questions you should be able to answer without help
 - **Approx. time** — rough estimate; we recalibrate as we go
@@ -40,13 +39,11 @@ End of each phase: short retrospective + plan-refresh commit.
 ## 1. Teaching principles (how we work together)
 
 - **Intuition before formalism.** Every new concept starts with an ELI5 story/picture, *then* the formal definition.
-- **Dual-language, one concept.** Python + Kotlin (via `cpsat-kt`). Whatever we do in one, we do in the other — the comparison is the learning.
 - **Small runnable artefacts.** Every chapter commits working code. No "we'll clean this up later."
 - **Problems, not tutorials.** Always have a concrete problem. No constraint is introduced abstractly — we hit the wall, then learn the tool that breaks it.
 - **The solver is the oracle, not the teacher.** We read `cpmodel.Proto()`, inspect presolve logs, second-guess the solver. No magic.
 - **Cite sources.** Each chapter references the definitive docs/paper/book section.
 - **Cut scope aggressively.** If something isn't serving mastery, we drop it. Living plan, not a contract.
-- **`cpsat-kt` is a first-class artifact.** It's not "helper code for chapters" — it's a publishable Kotlin library. We treat it as such (own build, tests, versioning, README, changelog).
 - **Spec before app.** Phase 7 (the NSP app) does not start until `specs/nsp-app/` is written and locked in Phase 6.
 
 ---
@@ -58,10 +55,7 @@ End of each phase: short retrospective + plan-refresh commit.
 | Layer | Choice | Notes |
 |---|---|---|
 | **Python** | 3.12+ managed with **uv** | Fast resolve, reproducible lockfile, no virtualenv ceremony |
-| **JVM** | **JDK 25 (LTS)** | Current LTS (since Sept 2025); cadence: upgrade on next LTS when released |
-| **Kotlin** | **2.1+** | Stable K2 compiler, context receivers, modern stdlib |
 | **Node** | 22 LTS | For the frontend dev toolchain |
-| **Gradle** | **9.x Kotlin DSL + version catalog** | `gradle/libs.versions.toml` |
 
 ### Solver & modeling
 
@@ -69,7 +63,6 @@ End of each phase: short retrospective + plan-refresh commit.
 |---|---|---|
 | **Primary solver** | OR-Tools **CP-SAT 9.15+** | Best-in-class hybrid CP/SAT/LP. Apache 2.0. |
 | **Python bindings** | `ortools` via uv | First-party |
-| **Kotlin bindings** | **`cpsat-kt`** (our DSL wrapper over `com.google.ortools:ortools-java`) | Built in Chapter 3, used everywhere thereafter |
 | **Modeling (declarative)** | MiniZinc 2.8+ | Teaching + prototyping tool. Not in production app unless a concrete case proves value. |
 
 ### Testing & quality
@@ -77,22 +70,19 @@ End of each phase: short retrospective + plan-refresh commit.
 | Layer | Choice |
 |---|---|
 | **Python test** | pytest + hypothesis |
-| **Kotlin test** | Kotest 5.x |
 | **Python lint/format** | ruff + mypy |
-| **Kotlin lint/format** | ktlint + detekt |
-| **CI** | GitHub Actions: lint + test both stacks on every push |
+| **CI** | GitHub Actions: lint + test on every push |
 
 ### Application stack (Phase 7)
 
 | Layer | Choice | Notes |
 |---|---|---|
 | **Python backend** | **FastAPI + Pydantic v2 + uvicorn** | Typed, fast, async |
-| **Kotlin backend** | **Ktor 3.x** (the maintainer's pick) | Lightweight, Kotlin-idiomatic, coroutine-native |
 | **Frontend** | **Vite 6 + React 19 + React Router v7 (framework mode) + TypeScript 5 + Tailwind 4 + shadcn/ui** | Modern lightweight SPA/SSR, no vendor lock-in. (RR7 framework mode is the Remix successor.) |
 | **Data layer (web)** | TanStack Query 5 | Cache + async state for the UI |
 | **Schedule viz** | Custom roster grid (rows=nurses, cols=days) + Recharts for KPIs | Keep it domain-specific |
-| **Persistence** | SQLite via SQLModel (Python) / Exposed (Kotlin) | Zero-ops to start; swap to Postgres if we outgrow |
-| **API contract** | OpenAPI 3.1 spec in `apps/shared/openapi.yaml` | Both backends implement identically |
+| **Persistence** | SQLite via SQLModel | Zero-ops to start; swap to Postgres if we outgrow |
+| **API contract** | OpenAPI 3.1 spec in `apps/shared/openapi.yaml` | The backend implements it |
 | **Orchestration** | Docker Compose (local) | Boring and reliable |
 | **Deploy** | Fly.io (decided at Ch. 17) | Open; can swap to Railway / local-only |
 | **Obs** | OpenTelemetry + structured JSON logs | Basic but real |
@@ -102,16 +92,14 @@ End of each phase: short retrospective + plan-refresh commit.
 - **NSPLib** + **INRC-I (2010)** + **INRC-II (2015)** instances
 - Ambition: match published baselines, push for improvements where the model allows
 
-**Rejected-for-now alternatives** (revisit in Phase 8 via ADR if they come up):
+**Rejected-for-now alternatives** (revisit via ADR if they come up):
 - Next.js 15 instead of Vite+RR7 — heavier, Vercel-leaning.
-- Spring Boot 3 instead of Ktor — heavier, less Kotlin-idiomatic.
-- Timefold as primary solver — we're learning CP, not consuming a framework.
-- Choco as primary — smaller ecosystem than CP-SAT, JVM-only.
-- Raw Java-in-Kotlin instead of `cpsat-kt` — explicitly rejected per user feedback.
 
 ---
 
 ## 3. Answered open questions (v0.1 → v0.2)
+
+> Historical record. Answers 1, 3 and 7 and the Chapter 3 addition below are superseded by [ADR 0005](adr/0005-drop-kotlin.md).
 
 the maintainer's answers to v0.1's 10 questions, now locked:
 
@@ -155,63 +143,32 @@ New additions from the maintainer's feedback:
 
 ---
 
-### Phase 2 — CP-SAT basics + build `cpsat-kt`
+### Phase 2 — CP-SAT basics
 
-This phase has 5 chapters. Chapter 3 is the pivotal one: we **build the DSL library itself**, then every subsequent Kotlin example uses it.
+This phase has 4 chapters (2, 4, 5, 6). Chapter 3, which built the Kotlin DSL, was removed by [ADR 0005](adr/0005-drop-kotlin.md).
 
-#### Chapter 2 — Hello, CP-SAT (Python first-class + raw Java-in-Kotlin pain)
+#### Chapter 2 — Hello, CP-SAT
 
-- **Goal:** Both languages building and solving an equation. *Experience the raw-Java-in-Kotlin pain* so the motivation for `cpsat-kt` lands.
-- **New concepts:** `CpModel`, `CpSolver`, `IntVar`, `BoolVar`, status codes (`OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `MODEL_INVALID`, `UNKNOWN`), `solver.Value(x)`, native library loading on JVM.
+- **Goal:** Build and solve an equation with CP-SAT in Python.
+- **New concepts:** `CpModel`, `CpSolver`, `IntVar`, `BoolVar`, status codes (`OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `MODEL_INVALID`, `UNKNOWN`), `solver.Value(x)`.
 - **Hands-on:**
   - **Python** (`apps/py-cp-sat/ch02-hello/`): uv project. Solve `3x + 2y = 12`, `x + y ≤ 5`, `x,y ∈ [0,10]`.
-  - **Kotlin** (`apps/kt-cp-sat/ch02-hello/`): Gradle project, **raw `com.google.ortools.sat.*`**, same problem. Feel the ergonomic gap.
-- **Deliverable:** two scaffolded projects + a short writeup `docs/chapters/02-hello.md` listing the Kotlin friction points (operator overloading missing, verbose constraint construction, no sealed result, nullable platform types, etc.).
+- **Deliverable:** a scaffolded project + the chapter writeup `docs/chapters/02-hello-cp-sat.md`.
 - **Self-check:**
-  - What does `Loader.loadNativeLibraries()` do?
   - Why does CP-SAT only accept integer variables?
   - `OPTIMAL` vs `FEASIBLE`?
-  - Name three Kotlin ergonomic misses in the raw Java API.
 - **Time:** ~3h.
-- **Reading:** `knowledge/cp-sat/overview.md` sections 1–3; `knowledge/cp-sat/python-vs-kotlin.md` intro + install.
-
-#### Chapter 3 — Build `cpsat-kt` v0.1 (the Kotlin DSL library)
-
-- **Goal:** Design and implement the core of our idiomatic Kotlin wrapper. At chapter-end, the N-Queens from Chapter 2 is rewritten in clean DSL Kotlin and all subsequent Kotlin chapters use this library.
-- **New concepts:** Kotlin DSL builders (`@DslMarker`, receiver lambdas), operator overloading, sealed classes for solve results, `IntRange` for domains, extension functions, composite Gradle builds, Gradle version catalogs, Dokka basics.
-- **Hands-on:**
-  - Scaffold `libs/cpsat-kt/` (Gradle 9, JDK 25, Kotlin 2.1, version catalog, Kotest).
-  - Implement **v0.1 API surface**:
-    - `cpModel { }` builder
-    - `intVar`, `boolVar`, `constant`
-    - `LinearExpr` with `+`, `-`, `*` (with Long), `unaryMinus`
-    - Infix: `eq`, `neq`, `le`, `lt`, `ge`, `gt`
-    - `constraint { ... }` block
-    - `allDifferent`, `exactlyOne`, `atMostOne`
-    - `minimize { }` / `maximize { }`
-    - `solve { params }` returning sealed `SolveResult` (`Optimal`, `Feasible`, `Infeasible`, `Unknown`, `ModelInvalid`)
-    - `.toJava()` escape hatch on every wrapper
-  - Parity tests: same model via raw Java + DSL, assert equal solutions.
-  - Rewrite Chapter 2's Kotlin example using the DSL — compare the two side-by-side.
-  - Wire `apps/kt-cp-sat/` as a composite build consuming `libs/cpsat-kt/`.
-- **Deliverable:** `libs/cpsat-kt/` with working v0.1, full tests passing, `docs/knowledge/cpsat-kt/overview.md` updated with "shipped" section, ADR `docs/adr/0001-cpsat-kt.md` locking package name + coords.
-- **Self-check:**
-  - What's the difference between `constraint { x eq y }` and `x eq y` at top level? Why the block?
-  - Why return a sealed `SolveResult` instead of letting `solve()` throw?
-  - What's a composite build and why does it beat `mvn install` during development?
-- **Time:** ~4h.
-- **Reading:** [`docs/knowledge/cpsat-kt/overview.md`](knowledge/cpsat-kt/overview.md), Kotlin DSL guide: https://kotlinlang.org/docs/type-safe-builders.html
+- **Reading:** `knowledge/cp-sat/overview.md` sections 1–3.
 
 #### Chapter 4 — Classic puzzles: N-Queens, SEND+MORE=MONEY, Cryptarithmetic
 
-- **Goal:** Build fluency with integer vars, bool vars, basic global constraints. Extend `cpsat-kt` with what's missing.
+- **Goal:** Build fluency with integer vars, bool vars, basic global constraints.
 - **New concepts:** `AddAllDifferent`, `AddAbsEquality`, `OnlyEnforceIf`, linearization patterns (XOR, max, abs, OR).
 - **Hands-on:**
-  - N-Queens (N=8, 12, 50, 200) in Python and Kotlin (`cpsat-kt`).
+  - N-Queens (N=8, 12, 50, 200) in Python.
   - SEND+MORE=MONEY.
   - One cryptarithmetic puzzle of your choice.
-  - If `cpsat-kt` lacks something (likely `OnlyEnforceIf` → `enforceIf`), add it to the library in a separate commit.
-- **Deliverable:** `apps/py-cp-sat/ch04-puzzles/`, `apps/kt-cp-sat/ch04-puzzles/`, tests.
+- **Deliverable:** `apps/py-cp-sat/ch04-puzzles/`, tests.
 - **Self-check:**
   - How does `AllDifferent` scale differently than pairwise `!=`?
   - What's `OnlyEnforceIf` for, when is a half-reified constraint not enough?
@@ -221,13 +178,12 @@ This phase has 5 chapters. Chapter 3 is the pivotal one: we **build the DSL libr
 #### Chapter 5 — Optimization: objectives, bounds, callbacks
 
 - **Goal:** Move from CSP (feasible) to COP (optimal). Understand bounds and how to read them.
-- **New concepts:** `Minimize`/`Maximize`, objective value vs best bound, optimality gap, `SolutionCallback` (in `cpsat-kt`: `Flow<Solution>`), enumerating all solutions, time limits, `numSearchWorkers`.
+- **New concepts:** `Minimize`/`Maximize`, objective value vs best bound, optimality gap, `SolutionCallback`, enumerating all solutions, time limits, `numSearchWorkers`.
 - **Hands-on:**
-  - Knapsack (0-1 and bounded) in Py + Kt.
-  - Solve + enumerate via callback / Flow.
+  - Knapsack (0-1 and bounded) in Python.
+  - Solve + enumerate via callback.
   - Plot objective + bound over time.
-  - Extend `cpsat-kt` with `solveFlow` if not yet implemented.
-- **Deliverable:** `apps/*/ch05-optimization/` + `docs/chapters/05-optimization.md` with convergence plot.
+- **Deliverable:** `apps/py-cp-sat/ch05-optimization/` + `docs/chapters/05-optimization.md` with convergence plot.
 - **Self-check:**
   - What does "bound" actually mean, how is it computed?
   - When is it OK to stop early with a gap?
@@ -236,21 +192,19 @@ This phase has 5 chapters. Chapter 3 is the pivotal one: we **build the DSL libr
 
 #### Chapter 6 — The global-constraints tour
 
-- **Goal:** Know which global constraints exist, when to reach for each. Extend `cpsat-kt` with the remaining ones.
+- **Goal:** Know which global constraints exist, when to reach for each.
 - **New concepts:** `Circuit`, `Table`, `Element`, `Automaton`, `Inverse`, `LexicographicLessEqual`, `Reservoir`.
 - **Hands-on:**
-  - TSP on 8 cities via `Circuit` (Py + Kt).
+  - TSP on 8 cities via `Circuit`.
   - Shift-pattern allowed transitions via `Automaton` (sneak preview of NSP).
   - Allowed assignments lookup via `Table`.
-  - Add any missing global to `cpsat-kt` (probably `automaton`, `circuit`, `table`, `element`, `inverse`, `lexLeq`, `reservoir`).
-- **Deliverable:** `apps/*/ch06-globals/` — one tiny program per constraint.
+- **Deliverable:** `apps/py-cp-sat/ch06-globals/` — one tiny program per constraint.
 - **Self-check:**
   - Why is `Circuit` faster than MTZ for TSP?
   - What's `Automaton` doing under the hood?
   - When prefer `Table` over inline logic?
 - **Time:** ~3h.
 
-At this point `cpsat-kt` has **~80% of CP-SAT's surface** covered. Good enough for Phases 3–5. We'll add scheduling primitives in Phase 4 and NSP-specific helpers as needed.
 
 ---
 
@@ -271,10 +225,10 @@ At this point `cpsat-kt` has **~80% of CP-SAT's surface** covered. Good enough f
 
 #### Chapter 8 — MiniZinc ↔ CP-SAT: prototype-then-port
 
-- **Goal:** Use MiniZinc as a *specification tool* — prototype there, port to CP-SAT Py + Kt.
+- **Goal:** Use MiniZinc as a *specification tool* — prototype there, port to CP-SAT in Python.
 - **New concepts:** MiniZinc-Python API, CP-SAT as a MiniZinc backend, two integration patterns.
-- **Hands-on:** Small NSP instance — write in MiniZinc first, then Py + Kt. Confirm same objective.
-- **Deliverable:** `apps/mzn/ch08-nsp-tiny.mzn` + matching Py + Kt implementations.
+- **Hands-on:** Small NSP instance — write in MiniZinc first, then in Python. Confirm same objective.
+- **Deliverable:** `apps/mzn/ch08-nsp-tiny.mzn` + matching Python implementation.
 - **Self-check:**
   - What do you gain from writing MiniZinc first? What do you lose?
   - Which constraints translate cleanly, which don't?
@@ -287,12 +241,12 @@ At this point `cpsat-kt` has **~80% of CP-SAT's surface** covered. Good enough f
 #### Chapter 9 — Intervals, NoOverlap, Cumulative (Job-Shop)
 
 - **Goal:** Model a scheduling problem with real time and resources.
-- **New concepts:** `IntervalVar`, `OptionalInterval`, `NoOverlap`, `Cumulative`, makespan, critical path. Extend `cpsat-kt` with interval DSL (`interval { start; size; end }`, `noOverlap`, `cumulative`).
+- **New concepts:** `IntervalVar`, `OptionalInterval`, `NoOverlap`, `Cumulative`, makespan, critical path.
 - **Hands-on:**
-  - Classic Job-Shop (JSSP) from OR-Tools docs, Py + Kt.
+  - Classic Job-Shop (JSSP) from OR-Tools docs.
   - Add resource capacity via `Cumulative`.
-  - Gantt chart (matplotlib Py / simple SVG Kt).
-- **Deliverable:** `apps/*/ch09-jobshop/`.
+  - Gantt chart (matplotlib).
+- **Deliverable:** `apps/py-cp-sat/ch09-jobshop/`.
 - **Self-check:**
   - Difference between `NoOverlap` and `Cumulative(capacity=1)`?
   - When do you need `OptionalInterval`?
@@ -304,7 +258,7 @@ At this point `cpsat-kt` has **~80% of CP-SAT's surface** covered. Good enough f
 - **Goal:** Encode *calendar* time and *shift transition rules* (heart of NSP).
 - **New concepts:** Boolean shift-grid vs interval formulation; `AddAutomaton` for forbidden transitions ("no morning after night"); sliding-window; minimum rest.
 - **Hands-on:** 1-nurse, 14-day toy with 3 shifts/day, max 5 consecutive working days, 11h rest rule, weekends-as-block preference.
-- **Deliverable:** `apps/*/ch10-shifts/` + writeup comparing the two formulations.
+- **Deliverable:** `apps/py-cp-sat/ch10-shifts/` + writeup comparing the two formulations.
 - **Self-check:**
   - When is Boolean-grid better than intervals? When worse?
   - Sketch the automaton for "no morning after night."
@@ -324,10 +278,9 @@ Where everything converges.
 - **New constraints covered:** daily coverage, nurse availability, skill mix, min/max shifts per week, min rest, forbidden transitions, max consecutive days, fixed days off.
 - **Hands-on:**
   - Python v1 (`apps/py-cp-sat/ch11-nsp-v1/`).
-  - Kotlin v1 (`apps/kt-cp-sat/ch11-nsp-v1/`) via `cpsat-kt`.
   - Shared JSON instance schema in `apps/shared/nsp-instance.schema.json`.
   - Output: ASCII schedule + validator.
-- **Deliverable:** both v1 solvers + `data/nsp/toy-01.json` + `tools/validate-schedule.py`.
+- **Deliverable:** the v1 solver + `data/nsp/toy-01.json` + `tools/validate-schedule.py`.
 - **Self-check:**
   - Is your schedule a certificate you could hand to a nurse manager?
   - Can you *prove* infeasibility when coverage is too tight?
@@ -337,12 +290,12 @@ Where everything converges.
 #### Chapter 12 — NSP v2: soft constraints, preferences, fairness
 
 - **Goal:** Add the objective — nurse preferences, shift-pattern quality, fairness across the team.
-- **New concepts:** soft constraints as penalties; weighted objective design; lexicographic objectives (coverage dominates preference); max-min fairness vs sum-of-deviations. Extend `cpsat-kt` with `lexicographic { }` helper.
+- **New concepts:** soft constraints as penalties; weighted objective design; lexicographic objectives (coverage dominates preference); max-min fairness vs sum-of-deviations.
 - **Hands-on:**
   - v1 → v2: weekend-off preferences, hard-no overnight for 1 nurse, preferred partner shifts.
   - Workload-balance term: `max(hours_i) - min(hours_i)`.
   - Weighting experiments; plot Pareto-ish tradeoffs.
-- **Deliverable:** `apps/*/ch12-nsp-v2/` + `docs/chapters/12-nsp-v2.md` experiment log.
+- **Deliverable:** `apps/py-cp-sat/ch12-nsp-v2/` + `docs/chapters/12-nsp-v2.md` experiment log.
 - **Self-check:**
   - Why is "sum of preference violations" often a terrible objective?
   - How does lexicographic optimization work in CP-SAT?
@@ -354,12 +307,11 @@ Where everything converges.
 - **Goal:** Tackle a realistic instance from **INRC-II** (30–120 nurses, 4-week horizon) and push performance.
 - **New concepts:** solution hints (warm start), `num_search_workers`, `linearization_level`, `cp_model_presolve`, Large Neighborhood Search, diversified portfolios, reading the search log.
 - **Hands-on:**
-  - INRC-II instance loader (XML/JSON) in `tools/nsp-loader/` (Py + Kt).
+  - INRC-II instance loader (XML/JSON) in `tools/nsp-loader/`.
   - Baseline solve: time-to-first-feasible, time-to-optimal-or-gap.
   - Tune parameters; document what moves the needle.
   - Optional: week-by-week decomposition.
-  - Compare Py vs Kt wall-clock (they should be within noise — the solver is C++).
-- **Deliverable:** `apps/*/ch13-nsp-v3/` + `docs/chapters/13-nsp-v3-benchmarks.md` (parameter table, timings).
+- **Deliverable:** `apps/py-cp-sat/ch13-nsp-v3/` + `docs/chapters/13-nsp-v3-benchmarks.md` (parameter table, timings).
 - **Self-check:**
   - Which parameter helped most? Why?
   - How do you know when you've squeezed the model dry vs need search help?
@@ -401,16 +353,15 @@ Where everything converges.
 
 Built strictly from the locked spec.
 
-#### Chapter 15 — The two backends
+#### Chapter 15 — The FastAPI backend
 
-- **Goal:** FastAPI + Ktor backends, identical OpenAPI contract, solve in background.
-- **New concepts:** Pydantic v2 ↔ Kotlin `@Serializable` data class parity; coroutine cancellation (Ktor) / async cancellation (FastAPI); SSE/WebSocket streaming; background job queue.
+- **Goal:** FastAPI backend implementing the OpenAPI contract, solve in background.
+- **New concepts:** Pydantic v2; async cancellation (FastAPI); SSE/WebSocket streaming; background job queue.
 - **Hands-on:**
   - `apps/py-api/` (FastAPI): implement the OpenAPI. Solving runs in a thread-pool (CP-SAT releases GIL).
-  - `apps/kt-api/` (Ktor 3): same endpoints, coroutine + `Dispatchers.Default` for solves.
   - `apps/shared/openapi.yaml` as the source of truth; generate client SDKs for the web.
-  - Integration test: same instance, both backends produce equivalent-quality schedules.
-- **Deliverable:** two running APIs + the shared contract + integration test.
+  - Integration test: solve a known instance through the API and check the schedule.
+- **Deliverable:** a running API + the shared contract + integration test.
 - **Self-check:**
   - How do you cancel a running solve cleanly in each runtime?
   - Right status-code for "still thinking, partial solution available"?
@@ -423,7 +374,6 @@ Built strictly from the locked spec.
 - **Hands-on:**
   - `apps/web/` (Vite + RR7 + Tailwind 4 + shadcn/ui).
   - Screens: (a) upload/select instance, (b) solve with progress + streaming bound, (c) schedule grid with coverage/fairness KPIs, (d) manual edit → re-validate → re-solve.
-  - Backend toggle: talk to Python or Kotlin API.
 - **Deliverable:** `apps/web/` + screenshots in `docs/chapters/16-web.md`.
 - **Self-check:**
   - How do you show *why* a cell is highlighted red?
@@ -433,10 +383,10 @@ Built strictly from the locked spec.
 #### Chapter 17 — Polish, containerize, deploy
 
 - **Goal:** End-to-end run locally and on a cheap cloud. Observability + basic ops.
-- **New concepts:** Docker multi-stage builds (Python + Kotlin + Node); `docker compose up`; OpenTelemetry basics; seed data; GH Actions CI.
+- **New concepts:** Docker multi-stage builds (Python + Node); `docker compose up`; OpenTelemetry basics; seed data; GH Actions CI.
 - **Hands-on:**
-  - Dockerfiles for py-api, kt-api, web.
-  - `docker-compose.yml` with both backends + UI.
+  - Dockerfiles for py-api and web.
+  - `docker-compose.yml` with the API + UI.
   - Simple auth (API key) + request logging.
   - Deploy: Fly.io (default) or local-only (if the maintainer prefers).
 - **Deliverable:** `docker compose up` works end-to-end. Deploy URL or deploy runbook.
@@ -447,40 +397,16 @@ Built strictly from the locked spec.
 
 ---
 
-### Phase 8 — Ecosystem & mastery retro
-
-#### Chapter 18 — Port to Timefold + Choco, write the retro
-
-- **Goal:** Know the neighbors. Port NSP v1 (just hard constraints) to **Timefold** and to **Choco**; write a comparison. Close with a mastery retrospective.
-- **New concepts:** Timefold's local-search-first architecture (`PlanningSolution`, `PlanningEntity`, `ConstraintCollectors`); Choco's Kotlin-from-Java similar pain (argument for `cpsat-kt` style wrapper there too).
-- **Hands-on:**
-  - `apps/alt-solver/timefold/` (Kotlin + Timefold) — NSP v1 port.
-  - `apps/alt-solver/choco/` (Java/Kotlin + Choco) — NSP v1 port.
-  - Comparison table: model-size LOC, solve-time, ergonomics, debugging affordances.
-  - Write `docs/chapters/18-ecosystem-retro.md`: when I'd pick CP-SAT vs Timefold vs Choco vs MiniZinc-on-Chuffed.
-  - **Mastery retrospective:** what stuck, what didn't, what's next (advanced CP? routing? schedule optimization at scale?).
-- **Deliverable:** both ports + the ecosystem retro + overall mastery writeup.
-- **Self-check:**
-  - Where does CP-SAT win over all of these? Where does it lose?
-  - What would you pick for a production rostering SaaS today?
-- **Time:** ~5h.
-- **Reading:** [`docs/knowledge/ecosystem/overview.md`](knowledge/ecosystem/overview.md) full.
-
----
-
 ## 5. Cross-cutting deliverables
 
 Built incrementally:
 
-- `libs/cpsat-kt/` — the Kotlin DSL library (first-class artifact, ~Ch. 3 onwards)
 - `specs/nsp-app/` — locked app spec (Ch. 14)
 - `apps/py-cp-sat/` — Python learning chapter code
-- `apps/kt-cp-sat/` — Kotlin learning chapter code (uses `cpsat-kt`)
 - `apps/mzn/` — MiniZinc models
-- `apps/py-api/` / `apps/kt-api/` — FastAPI + Ktor NSP app backends
+- `apps/py-api/` — FastAPI NSP app backend
 - `apps/web/` — Vite + RR7 frontend
 - `apps/shared/` — OpenAPI contract + JSON schemas
-- `apps/alt-solver/` — Timefold + Choco ports (Ch. 18)
 - `data/nsp/` — toy instances + NSPLib/INRC-II loaders
 - `tools/` — validators, instance converters, benchmark runner
 - `benchmarks/` — baseline + tuned results
@@ -502,19 +428,14 @@ cp-deep-dive/
 │   ├── chapters/                <- per-chapter teaching notes
 │   ├── knowledge/               <- reference encyclopedia
 │   └── adr/                     <- ADRs
-├── libs/
-│   └── cpsat-kt/                <- Kotlin DSL (built in Ch. 3)
 ├── specs/
 │   └── nsp-app/                 <- locked app spec (written in Ch. 14)
 ├── apps/
 │   ├── py-cp-sat/               <- Python chapters
-│   ├── kt-cp-sat/               <- Kotlin chapters (uses cpsat-kt)
 │   ├── mzn/                     <- MiniZinc models
 │   ├── py-api/                  <- FastAPI backend
-│   ├── kt-api/                  <- Ktor backend
 │   ├── web/                     <- Vite + RR7 frontend
-│   ├── shared/                  <- OpenAPI + JSON schemas
-│   └── alt-solver/              <- Timefold + Choco ports
+│   └── shared/                  <- OpenAPI + JSON schemas
 ├── data/nsp/
 ├── benchmarks/
 ├── tools/
@@ -525,14 +446,13 @@ cp-deep-dive/
 
 ## 7. Ground rules & working agreement
 
-- **the maintainer drives, Claude teaches.** the maintainer types; Claude explains, suggests, reviews, unblocks.
+- **the maintainer drives.** the maintainer writes the code and the notes (see [ADR 0006](adr/0006-no-ai-assistance.md)).
 - **Pause any time.** If a concept isn't clicking, we rewind, find a smaller example, or drop a rabbit hole.
 - **No hand-waving.** Skipping a step requires a follow-up question.
 - **Every chapter ends with a committed deliverable.** No WIP rotting on branches.
 - **Every confusing moment becomes a chapter note.** the maintainer's words, for the maintainer's future self.
 - **Disagreements become ADRs.** `docs/adr/NNNN-slug.md`.
 - **Plan is a living doc.** We edit when reality disagrees. No pride.
-- **`cpsat-kt` evolves with chapters.** If a chapter needs an API the wrapper lacks, we add it (tested, docstringed, committed) *before* the chapter code.
 - **Spec is frozen before app code.** Spec amendments follow an explicit review step.
 
 ---
@@ -540,23 +460,20 @@ cp-deep-dive/
 ## 8. What's already in the repo (Phase 0 + 0.5 ✅)
 
 - Repo skeleton + README + `.gitignore`
-- 7 knowledge docs under `docs/knowledge/`: cp-theory, cp-sat (overview + python-vs-kotlin), cpsat-kt (design doc), minizinc, nurse-scheduling, ecosystem
-- **`libs/cpsat-kt/` v0.1.0** — full DSL (10 Kotlin source files) + 41/41 tests passing + README/CHANGELOG/LICENSE
-- **All 18 chapter MDs** (`docs/chapters/01-*.md` … `18-*.md`) — teaching-ladder structure
+- 7 knowledge docs under `docs/knowledge/`: cp-theory, cp-sat, minizinc, nurse-scheduling, ecosystem
+- **16 chapter MDs** (`docs/chapters/01-*.md` … `17-*.md`; 03 and 18 removed) — teaching-ladder structure
 - **`apps/py-cp-sat/`** uv workspace (ch02 fully working, ch04–ch13 stubs) + **`apps/py-api/`** FastAPI skeleton
-- **`apps/kt-cp-sat/`** Gradle composite (ch02 raw-Java demo runs) + **`apps/kt-api/`** Ktor 3 skeleton
 - **`apps/web/`** Vite 8 + React 19 + RR7 framework mode + Tailwind 4 + shadcn/ui + TanStack Query 5 (build/test/lint green)
 - **`apps/shared/openapi.yaml`** (OpenAPI 3.1) + JSON schemas validated against 2020-12
 - **`specs/nsp-app/`** 10-file skeleton (unlocked; filled in Chapter 14)
-- **4 ADRs** (`docs/adr/0001`…`0004`) + ADR template
-- **GitHub Actions CI** (`.github/workflows/ci.yml`) — Python + Kotlin + Web parallel jobs
+- **6 ADRs** (`docs/adr/0001`…`0006`) + ADR template
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) — Python + Web parallel jobs
 - **`data/nsp/`** schema + toy-01 (3×7×2) + toy-02 (5×14×3) instances
-- **`tools/validate-schedule.py`** + `tools/setup-all.sh`
+- **`tools/validate-schedule.py`**
 - **`benchmarks/`** folder + README
-- **`apps/alt-solver/`** Timefold + Choco stubs for Phase 8
 
 ---
 
 ## 9. Next step
 
-**Chapter 1 is open.** Start at [`chapters/01-what-is-cp.md`](chapters/01-what-is-cp.md). Work the chapter end-to-end, mark it done in this plan, move to Chapter 2. Claude tracks progress and maintains docs as you go.
+**Chapter 1 is open.** Start at [`chapters/01-what-is-cp.md`](chapters/01-what-is-cp.md). Work the chapter end-to-end, mark it done in this plan, move to Chapter 2 (chapter 3 is retired).

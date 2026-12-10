@@ -46,18 +46,6 @@ pip-delete-this-directory.txt
 dist/
 build-python/
 
-# -- Kotlin / Gradle / JVM --------------------------------------------------
-.gradle/
-build/
-out/
-*.class
-*.jar
-!gradle/wrapper/gradle-wrapper.jar
-!**/gradle/wrapper/gradle-wrapper.jar
-local.properties
-hs_err_pid*.log
-replay_pid*.log
-
 # -- Node / Web -------------------------------------------------------------
 node_modules/
 .npm/

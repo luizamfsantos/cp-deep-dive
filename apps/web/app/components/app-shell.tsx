@@ -1,6 +1,5 @@
 import { Link, NavLink } from "react-router";
 import type { ReactNode } from "react";
-import { BackendSwitch } from "~/components/backend-switch";
 import { ThemeToggle } from "~/components/theme-toggle";
 import { cn } from "~/lib/utils";
 import { APP_VERSION } from "~/lib/version";
@@ -54,7 +53,6 @@ function AppHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <BackendSwitch />
           <ThemeToggle />
         </div>
       </div>

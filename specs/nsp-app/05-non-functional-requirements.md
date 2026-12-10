@@ -1,6 +1,6 @@
 # 05 — Non-Functional Requirements
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -44,7 +44,7 @@ The solver shall meet the following targets on reference hardware with default p
 | Medium | 30 nurses × 28 days × 3 shifts | First feasible in < 10 s; good solution (gap ≤ 5 %) in < 60 s |
 | Large | 100 nurses × 28 days × 3 shifts | Solution with gap ≤ 1 % in < 5 min with `numSearchWorkers = 8` |
 
-Targets are wall-clock, per backend. The time limit configured on the request (`params.maxTimeSeconds`) overrides these targets; the targets above describe what the solver achieves when *allowed* to run up to that target.
+Targets are wall-clock. The time limit configured on the request (`params.maxTimeSeconds`) overrides these targets; the targets above describe what the solver achieves when *allowed* to run up to that target.
 
 ### NFR-02: API p95 latency on non-solve endpoints
 
@@ -113,13 +113,13 @@ Instances are not de-identified by the app; the warning is an explicit user resp
 
 ### NFR-11: Structured JSON logs
 
-Both backends shall emit structured JSON logs with at least the fields: `timestamp`, `level`, `message`, `request_id`, `trace_id` (if available), `service`, `event`. Each solve job shall emit `solve.submitted`, `solve.started`, `solve.improved` (per SSE emission), and one terminal `solve.completed` / `solve.failed` event.
+The backend shall emit structured JSON logs with at least the fields: `timestamp`, `level`, `message`, `request_id`, `trace_id` (if available), `service`, `event`. Each solve job shall emit `solve.submitted`, `solve.started`, `solve.improved` (per SSE emission), and one terminal `solve.completed` / `solve.failed` event.
 
 Log level defaults to `INFO` in production and `DEBUG` in local development (governed by the `LOG_LEVEL` environment variable).
 
 ### NFR-12: Prometheus metrics
 
-Each backend shall expose `GET /metrics` (Prometheus text format) with at least:
+The backend shall expose `GET /metrics` (Prometheus text format) with at least:
 
 | Metric | Type | Labels |
 |---|---|---|
@@ -151,14 +151,12 @@ Older browsers are not supported. Internet Explorer is explicitly not supported.
 
 ### NFR-16: Backend runtime matrix
 
-| Backend | Language / runtime | Minimum version |
+| Component | Language / runtime | Minimum version |
 |---|---|---|
 | `apps/py-api/` | CPython | 3.12 |
-| `apps/kt-api/` | JDK | 25 LTS |
-| `apps/kt-api/` | Kotlin | 2.1 |
-| Both | Google OR-Tools | 9.x (latest stable at lock time) |
+| `apps/py-api/` | Google OR-Tools | 9.x (latest stable at lock time) |
 
-CI shall test each backend against both its minimum and latest supported runtime versions.
+CI shall test the backend against both its minimum and latest supported runtime versions.
 
 ---
 
@@ -189,11 +187,10 @@ docker compose up
 
 shall produce a running stack with:
 
-- Python backend at `http://localhost:8000`
-- Kotlin backend at `http://localhost:8080`
+- Backend at `http://localhost:8000`
 - Frontend at `http://localhost:5173` (dev) or `http://localhost:3000` (prod build)
 
-All three services shall be reachable via `GET /health` (or the frontend's root URL) within 60 seconds of the `up` command returning.
+Both services shall be reachable via `GET /health` (or the frontend's root URL) within 60 seconds of the `up` command returning.
 
 ---
 

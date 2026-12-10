@@ -4,11 +4,11 @@
 
 ## Goal
 
-Build a lightweight, modern web UI for the NSP app: upload/select an instance, solve with live streaming, display the schedule grid with coverage and fairness KPIs, manually edit cells, re-validate, toggle between the Python and Kotlin backends — all with file-system routing, loaders/actions, React 19 Suspense, and TanStack Query.
+Build a lightweight, modern web UI for the NSP app: upload/select an instance, solve with live streaming, display the schedule grid with coverage and fairness KPIs, manually edit cells, re-validate — all with file-system routing, loaders/actions, React 19 Suspense, and TanStack Query.
 
 ## Before you start
 
-- **Prerequisites:** Chapters 14 (locked spec), 15 (twin backends both running).
+- **Prerequisites:** Chapters 14 (locked spec), 15 (backend running).
 - **Required reading:**
   - `specs/nsp-app/07-ui-ux.md` — wireframes and user flows.
   - `apps/shared/openapi.yaml` — the contract your client consumes.
@@ -28,7 +28,7 @@ Build a lightweight, modern web UI for the NSP app: upload/select an instance, s
 - **EventSource / SSE in the browser** — native `EventSource` for streaming incumbents.
 - **shadcn/ui** — component collection you copy-into-your-repo (not an npm install); Tailwind-based.
 - **Tailwind 4** — zero-config via `@tailwindcss/vite` plugin.
-- **Backend toggle** — the UI can switch between Python and Kotlin APIs by changing a base URL.
+- **API base URL** — the backend location comes from `VITE_PY_API_URL`.
 
 ## 1. Intuition
 
@@ -44,7 +44,7 @@ Why *not* Next.js: Vite is faster in dev, has no vendor-specific primitives, and
 
 ```
 app/
-├── root.tsx                     # shell: header, theme toggle, backend toggle
+├── root.tsx                     # shell: header, theme toggle
 ├── routes/
 │   ├── _index.tsx               # /        — home, recent instances
 │   ├── instances.upload.tsx     # /instances/upload  — upload form
@@ -58,27 +58,19 @@ app/
 
 - **Server state**: `tanstack-query` caches `GET /instances`, `GET /solve/{runId}`, `GET /schedules/{id}`.
 - **Stream state**: `EventSource` opened for `/solve/{runId}/stream`, buffered into a React state slice on each event.
-- **UI state**: React state for modals, editing mode, backend toggle.
+- **UI state**: React state for modals and editing mode.
 - **Route state**: URL is the source of truth for "which instance am I looking at"; no client-side state duplication.
 
-### 2.3 Backend toggle
+### 2.3 API base URL
 
-A top-right dropdown `[Python ▾] | [Kotlin]` switches the base URL:
+The backend location is read once from the environment:
 
 ```typescript
-// apps/web/app/lib/backend.ts
-export type BackendId = "py" | "kt";
-export const BACKENDS = {
-  py: { label: "Python (FastAPI)", baseUrl: import.meta.env.VITE_PY_API_URL ?? "http://localhost:8000" },
-  kt: { label: "Kotlin (Ktor)",   baseUrl: import.meta.env.VITE_KT_API_URL ?? "http://localhost:8080" },
-} as const;
+// apps/web/app/lib/config.ts
+export const API_BASE_URL = import.meta.env.VITE_PY_API_URL ?? "http://localhost:8000";
 ```
 
-The selected backend lives in a `BackendContext`; every fetcher reads it.
-
-### 2.4 Cross-language mapping
-
-Not applicable — the UI is TypeScript only. Both backends are consumed via the generated types from `openapi-typescript` (Chapter 15, Exercise 15-E).
+Every fetcher reads it.
 
 ## 3. Worked example by hand
 
@@ -88,11 +80,7 @@ Nothing to hand-solve. The "worked example" is the ordered interaction: upload �
 
 Not applicable.
 
-## 5. Kotlin implementation (via `cpsat-kt`)
-
-Not applicable for this chapter (UI is TypeScript).
-
-### 5 (alt). TypeScript / React 19 implementation
+## 5. TypeScript / React 19 implementation
 
 ```
 apps/web/
@@ -104,7 +92,7 @@ apps/web/
 │   ├── entry.client.tsx
 │   ├── entry.server.tsx
 │   ├── lib/
-│   │   ├── backend.ts
+│   │   ├── config.ts
 │   │   ├── queryClient.ts
 │   │   └── api.ts
 │   ├── components/
@@ -123,15 +111,15 @@ apps/web/
 ```typescript
 // apps/web/app/lib/api.ts
 import type { paths, components } from "./openapi-types";   // generated in Ch 15 Ex E
-import { BACKENDS, type BackendId } from "./backend";
+import { API_BASE_URL } from "./config";
 
 export type Instance = components["schemas"]["Instance"];
 export type Schedule = components["schemas"]["Schedule"];
 export type SolveRequest = paths["/solve"]["post"]["requestBody"]["content"]["application/json"];
 export type SolveResponse = paths["/solve"]["post"]["responses"]["202"]["content"]["application/json"];
 
-async function request<T>(backend: BackendId, path: string, init?: RequestInit): Promise<T> {
-  const url = `${BACKENDS[backend].baseUrl}${path}`;
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
   const res = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
@@ -141,14 +129,14 @@ async function request<T>(backend: BackendId, path: string, init?: RequestInit):
 }
 
 export const api = {
-  uploadInstance: (b: BackendId, body: Instance) =>
-    request<{ id: string }>(b, "/instances", { method: "POST", body: JSON.stringify(body) }),
-  getInstance: (b: BackendId, id: string) =>
-    request<Instance>(b, `/instances/${id}`),
-  startSolve: (b: BackendId, body: SolveRequest) =>
-    request<SolveResponse>(b, "/solve", { method: "POST", body: JSON.stringify(body) }),
-  cancelSolve: (b: BackendId, runId: string) =>
-    fetch(`${BACKENDS[b].baseUrl}/solve/${runId}`, { method: "DELETE" }),
+  uploadInstance: (body: Instance) =>
+    request<{ id: string }>("/instances", { method: "POST", body: JSON.stringify(body) }),
+  getInstance: (id: string) =>
+    request<Instance>(`/instances/${id}`),
+  startSolve: (body: SolveRequest) =>
+    request<SolveResponse>("/solve", { method: "POST", body: JSON.stringify(body) }),
+  cancelSolve: (runId: string) =>
+    fetch(`${API_BASE_URL}/solve/${runId}`, { method: "DELETE" }),
 };
 ```
 
@@ -168,7 +156,6 @@ export const queryClient = new QueryClient({
 import { Outlet, Scripts, ScrollRestoration, Links, Meta } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
-import { BackendProvider, BackendToggle } from "./components/BackendToggle";
 import "./styles/tailwind.css";
 
 export default function App() {
@@ -181,15 +168,12 @@ export default function App() {
       </head>
       <body className="min-h-dvh bg-background text-foreground">
         <QueryClientProvider client={queryClient}>
-          <BackendProvider>
             <header className="flex items-center justify-between p-4 border-b">
               <a href="/" className="font-semibold">NSP App</a>
-              <BackendToggle />
             </header>
             <main className="p-6">
               <Outlet />
             </main>
-          </BackendProvider>
         </QueryClientProvider>
         <ScrollRestoration />
         <Scripts />
@@ -203,19 +187,15 @@ export default function App() {
 // apps/web/app/routes/instances.$id.tsx
 import { useLoaderData, useParams, type LoaderFunctionArgs, Link } from "react-router";
 import { api } from "~/lib/api";
-import { useBackend } from "~/components/BackendToggle";
 import { Button } from "~/components/ui/button";
 
-export async function loader({ params, request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const backend = (url.searchParams.get("backend") ?? "py") as "py" | "kt";
-  return api.getInstance(backend, params.id!);
+export async function loader({ params }: LoaderFunctionArgs) {
+  return api.getInstance(params.id!);
 }
 
 export default function InstancePage() {
   const instance = useLoaderData<typeof loader>();
   const { id } = useParams();
-  const { backend } = useBackend();
 
   return (
     <section className="max-w-3xl">
@@ -226,7 +206,7 @@ export default function InstancePage() {
         <li>{instance.shifts.length} shifts</li>
       </ul>
       <Button asChild>
-        <Link to={`/runs/new?instanceId=${id}&backend=${backend}`}>Solve</Link>
+        <Link to={`/runs/new?instanceId=${id}`}>Solve</Link>
       </Button>
     </section>
   );
@@ -237,8 +217,7 @@ export default function InstancePage() {
 // apps/web/app/routes/runs.$runId.tsx
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import { useBackend } from "~/components/BackendToggle";
-import { BACKENDS } from "~/lib/backend";
+import { API_BASE_URL } from "~/lib/config";
 import { KpiBar } from "~/components/KpiBar";
 import { SolveProgress } from "~/components/SolveProgress";
 
@@ -258,14 +237,13 @@ type Final = {
 
 export default function RunPage() {
   const { runId } = useParams();
-  const { backend } = useBackend();
 
   const [incumbents, setIncumbents] = useState<Incumbent[]>([]);
   const [final, setFinal] = useState<Final | null>(null);
 
   useEffect(() => {
     if (!runId) return;
-    const url = `${BACKENDS[backend].baseUrl}/solve/${runId}/stream`;
+    const url = `${API_BASE_URL}/solve/${runId}/stream`;
     const es = new EventSource(url);
 
     es.addEventListener("incumbent", (e) => {
@@ -280,7 +258,7 @@ export default function RunPage() {
     es.onerror = () => es.close();
 
     return () => es.close();
-  }, [runId, backend]);
+  }, [runId]);
 
   const latest = incumbents.at(-1);
   return (
@@ -462,7 +440,6 @@ Two stacks: `past`, `future`. Every edit pushes current to `past`, clears `futur
 Render `ScheduleGrid` with a `diffAgainst` prop. Compute `Map<cellKey, {before, after}>`; style cells where `before !== after`. Use color-coded "was"/"now" badges on hover.
 </details>
 
-**Exercise 16-D: Backend comparison view.** Add a route `/runs/new/compare?instanceId=...` that kicks off both backends in parallel, streams both, and shows side-by-side KPI bars + stacked `SolveProgress`. Let the user pick which schedule to keep.
 
 <details><summary>Hint</summary>
 Two `EventSource`s. Two state slices. One render. Useful for Chapter 18's retrospective.
@@ -489,16 +466,12 @@ Loaders run before the component renders, on the server if you're SSR-ing. That 
 </details>
 
 <details><summary>Q4: What's the top gotcha with EventSource in React?</summary>
-Cleanup: if you don't `es.close()` in the `useEffect` return, each navigation leaks an open connection. In StrictMode dev, effects run twice — verify `es.close()` is idempotent. Also ensure the `useEffect` deps array includes `runId` and `backend`.
-</details>
-
-<details><summary>Q5: Why does the backend toggle live in a Context rather than the URL?</summary>
-It's cross-cutting: every API call reads it, and the user should toggle globally without page-reload. URL is a decent alternative (`?backend=kt`) — do that too if you want the state to survive hard reloads, but Context is the primary.
+Cleanup: if you don't `es.close()` in the `useEffect` return, each navigation leaks an open connection. In StrictMode dev, effects run twice — verify `es.close()` is idempotent. Also ensure the `useEffect` deps array includes `runId`.
 </details>
 
 ## 10. What this unlocks
 
-With a working UI against both backends, you're ready to **containerize and deploy** in **Chapter 17**.
+With a working UI against the backend, you're ready to **containerize and deploy** in **Chapter 17**.
 
 ## 11. Further reading
 

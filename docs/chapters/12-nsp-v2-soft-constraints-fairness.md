@@ -12,7 +12,7 @@ Add an **objective** to the feasibility model from Chapter 11 — nurse preferen
 - **Required reading:**
   - [`docs/knowledge/nurse-scheduling/overview.md`](../knowledge/nurse-scheduling/overview.md) §5 (soft-constraint taxonomy S1–S10), §6 (objective shapes).
   - [`docs/knowledge/cp-sat/overview.md`](../knowledge/cp-sat/overview.md) §5 (Objective, lexicographic pattern).
-- **Environment:** Extend `apps/py-cp-sat/ch12-nsp-v2/` from v1. `cpsat-kt` must support `lexicographic { }` or the equivalent two-step solve-fix-resolve idiom.
+- **Environment:** Extend `apps/py-cp-sat/ch12-nsp-v2/` from v1. Use the two-step solve-fix-resolve idiom for lexicographic objectives.
 
 ## Concepts introduced this chapter
 
@@ -83,15 +83,6 @@ maximize  min_n satisfaction[n]
 ```
 
 A classic CP pattern: add an auxiliary `t` with `t <= satisfaction[n] ∀n`, then maximize `t`.
-
-### 2.3 Cross-language mapping
-
-| Concept | Python | Kotlin (`cpsat-kt`) |
-|---|---|---|
-| Weighted sum | `model.minimize(sum(w_i * term_i ...))` | `minimize { sum(...) }` |
-| Two-step lex | `model.add(obj1 == best1); model.minimize(obj2)` | `lexicographic { primary { … }; secondary { … } }` |
-| `max/min` equality | `model.add_max_equality(t, xs)` | `constraint { t eq max(xs) }` / dedicated helper |
-| AND reification | `model.add_bool_and(...).only_enforce_if(b)` | `enforceIf(b) { … }` |
 
 ### 2.4 Numeric scaling
 
@@ -313,119 +304,6 @@ def sweep(build_model_with_weights, weight_grid, outfile="pareto.csv"):
 ```
 
 Plot the CSV with any tool — matplotlib, Recharts in the Chapter 16 UI, or a spreadsheet.
-
-## 5. Kotlin implementation (via `cpsat-kt`)
-
-```kotlin
-// apps/kt-cp-sat/ch12-nsp-v2/src/main/kotlin/Soft.kt
-package ch12
-
-import io.vanja.cpsat.*
-import ch11.*
-
-data class Weights(
-    val pref: Long = 10,
-    val weekendSpread: Long = 100,
-    val workloadSpread: Long = 50,
-    val partnerBonus: Long = 5,
-)
-
-data class SoftAux(
-    val weekendSpread: IntVar,
-    val workloadSpread: IntVar,
-    val prefTerms: List<LinearExpr>,
-    val partnerTerms: List<LinearExpr>,
-)
-
-fun CpModel.addSoftObjective(
-    vars: ModelVars,
-    preferences: Map<Triple<String, Int, String>, Int>,
-    partners: List<Pair<String, String>>,
-    weights: Weights,
-): SoftAux {
-    val inst = vars.instance
-    val N = inst.nurses
-    val D = 0 until inst.horizon.days
-    val S = inst.shifts.map { it.id }
-
-    // Preference terms (minimize: so negate)
-    val prefTerms = preferences.mapNotNull { (key, p) ->
-        vars.x[key]?.let { -p.toLong() * it }
-    }
-
-    // Weekend spread via max/min
-    val weekendDays = D.filter {
-        (java.time.LocalDate.parse(inst.horizon.startDate).plusDays(it.toLong())
-            .dayOfWeek.value) in listOf(6, 7) // Sat, Sun
-    }
-    val wCount = N.associate { n ->
-        val v = intVar("wk_${n.id}", 0L..weekendDays.size.toLong())
-        val sumExpr = sum(weekendDays.flatMap { d ->
-            S.mapNotNull { vars.x[Triple(n.id, d, it)] }
-        })
-        constraint { v eq sumExpr }
-        n.id to v
-    }
-    val maxW = intVar("maxW", 0L..weekendDays.size.toLong())
-    val minW = intVar("minW", 0L..weekendDays.size.toLong())
-    maxEquality(maxW, wCount.values.toList())
-    minEquality(minW, wCount.values.toList())
-
-    val weekendSpread = intVar("weekendSpread", 0L..weekendDays.size.toLong())
-    constraint { weekendSpread eq (maxW - minW) }
-
-    // Workload spread
-    val hz = inst.horizon.days.toLong()
-    val load = N.associate { n ->
-        val v = intVar("load_${n.id}", 0L..hz)
-        val sumExpr = sum(D.flatMap { d -> S.mapNotNull { vars.x[Triple(n.id, d, it)] } })
-        constraint { v eq sumExpr }
-        n.id to v
-    }
-    val maxL = intVar("maxL", 0L..hz); maxEquality(maxL, load.values.toList())
-    val minL = intVar("minL", 0L..hz); minEquality(minL, load.values.toList())
-    val workloadSpread = intVar("workloadSpread", 0L..hz)
-    constraint { workloadSpread eq (maxL - minL) }
-
-    // Partner reward
-    val partnerTerms = mutableListOf<LinearExpr>()
-    for ((n1, n2) in partners) for (d in D) for (s in S) {
-        val a = vars.x[Triple(n1, d, s)]
-        val b = vars.x[Triple(n2, d, s)]
-        if (a != null && b != null) {
-            val t = boolVar("together_${n1}_${n2}_${d}_$s")
-            constraint { t le a }
-            constraint { t le b }
-            constraint { t ge (a + b - 1) }
-            partnerTerms += -t
-        }
-    }
-
-    // Objective
-    minimize {
-        weights.pref * sum(prefTerms) +
-        weights.weekendSpread * weekendSpread +
-        weights.workloadSpread * workloadSpread +
-        weights.partnerBonus * sum(partnerTerms)
-    }
-
-    return SoftAux(weekendSpread, workloadSpread, prefTerms, partnerTerms)
-}
-```
-
-Lexicographic via the DSL:
-
-```kotlin
-cpModel {
-    // … hard constraints …
-    lexicographic {
-        step("pref") { minimize { sum(prefTerms) } }
-        step("fairness") { minimize { weekendSpread + workloadSpread } }
-    }
-}.solveBlocking()
-```
-
-Under the hood `lexicographic { }` wraps the CP-SAT "solve → pin objective → re-solve" pattern.
 
 ## 6. MiniZinc implementation (skip)
 

@@ -1,6 +1,6 @@
 # 02 — User Stories
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -40,7 +40,7 @@ Each story carries a MoSCoW label for v1.0:
 | US-10 | Scheduler | MUST | See an infeasibility explanation when no schedule exists |
 | US-11 | Scheduler | SHOULD | Cancel a running solve |
 | US-12 | Scheduler | SHOULD | See a validation error before a bad upload is persisted |
-| US-13 | Analyst | MUST | Switch between Python and Kotlin backends |
+| US-13 | Analyst | — | *(Withdrawn in v2.0)* Switch between Python and Kotlin backends |
 | US-14 | Analyst | MUST | Submit an instance via the HTTP API |
 | US-15 | Analyst | MUST | Poll the solve status and partial solutions |
 | US-16 | Analyst | SHOULD | Tune solver parameters (workers, seed, linearization level) |
@@ -195,17 +195,9 @@ Each story carries a MoSCoW label for v1.0:
 
 ## Analyst stories
 
-### US-13: Switch between Python and Kotlin backends
+### US-13: *(Withdrawn in v2.0)*
 
-**As an** analyst, **I want to** switch the app's active backend between the Python and Kotlin implementations from the UI, **so that** I can compare parity without redeploying.
-
-**Priority:** MUST
-
-**Acceptance criteria:**
-- A backend selector is visible in the application header.
-- Selecting a backend changes the base URL used by the frontend for subsequent requests.
-- The selected backend persists in browser local storage across reloads.
-- The selector displays the current backend's `GET /version` response on hover.
+Switching between Python and Kotlin backends was removed with the Kotlin backend ([ADR 0005](../../docs/adr/0005-drop-kotlin.md)). The ID is retired, not reused.
 
 ### US-14: Submit an instance via the HTTP API
 
@@ -215,7 +207,7 @@ Each story carries a MoSCoW label for v1.0:
 
 **Acceptance criteria:**
 - The API is described by [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml) (OpenAPI 3.1).
-- Both backends accept and validate `SolveRequest` bodies identically.
+- The backend validates `SolveRequest` bodies against the contract.
 - Responses conform to `SolveAccepted` on success and `Error` on failure.
 
 ### US-15: Poll the solve status and partial solutions
@@ -236,7 +228,7 @@ Each story carries a MoSCoW label for v1.0:
 **Priority:** SHOULD
 
 **Acceptance criteria:**
-- The `SolverParams` object in the OpenAPI contract is fully supported by both backends.
+- The `SolverParams` object in the OpenAPI contract is fully supported by the backend.
 - Invalid parameter combinations are rejected with `422 Unprocessable Entity`.
 - Documented defaults are identical between backends.
 

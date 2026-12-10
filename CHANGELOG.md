@@ -4,11 +4,30 @@ All notable changes to this project will be documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-for its published artifacts (currently only `cpsat-kt`).
+for any published artifacts (none at the moment).
 
 ## [Unreleased]
 
 Changes on `main` that have not yet been tagged.
+
+### Removed
+
+- All Kotlin/JVM code ([ADR 0005](docs/adr/0005-drop-kotlin.md)): `libs/cpsat-kt/`,
+  `apps/kt-cp-sat/`, `apps/kt-api/`, `apps/alt-solver/` (Timefold, Choco),
+  `benchmarks/runner/`, Gradle files and the Kotlin CI and release jobs.
+  The last commit that contains it is tagged `kotlin-archive`.
+- Chapters 3 (`cpsat-kt`) and 18 (Timefold/Choco port), and
+  `docs/knowledge/cpsat-kt/`, `docs/knowledge/cp-sat/python-vs-kotlin.md`.
+- AI agent tooling (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.ai/`,
+  `.mcp.json`, `claude-memory/`, QMD scripts) and the AI policy in
+  [ADR 0006](docs/adr/0006-no-ai-assistance.md).
+
+### Changed
+
+- NSP app spec amended to v2.0: single FastAPI backend, backend toggle removed.
+- Web frontend: backend switch removed; talks to `VITE_PY_API_URL` only.
+- Chapter 15 renamed `15-fastapi-backend.md`; chapters, plan, README and
+  PROGRESS rewritten for Python only.
 
 ## [0.1.0] — 2026-04-20
 

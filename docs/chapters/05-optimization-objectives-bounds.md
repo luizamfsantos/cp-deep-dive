@@ -1,10 +1,10 @@
 # Chapter 05 — Optimization, objectives, bounds
 
-> **Phase 2: CP-SAT basics + build cpsat-kt** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
+> **Phase 2: CP-SAT basics** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
 
 ## Goal
 
-Move from feasibility (CSP) to optimization (COP). By the end you can build an objective, read the gap between an incumbent and the solver's best bound, enumerate intermediate solutions, decide when to stop early, and extend `cpsat-kt` with `solveFlow` for streaming incumbents as a Kotlin `Flow<Solution>`.
+Move from feasibility (CSP) to optimization (COP). By the end you can build an objective, read the gap between an incumbent and the solver's best bound, enumerate intermediate solutions, decide when to stop early, and stream incumbents with a solution callback.
 
 ## Before you start
 
@@ -14,7 +14,6 @@ Move from feasibility (CSP) to optimization (COP). By the end you can build an o
   - [`knowledge/cp-sat/overview.md §9`](../knowledge/cp-sat/overview.md) — search & parameter tuning order.
   - Knapsack background: Wikipedia, [*Knapsack problem*](https://en.wikipedia.org/wiki/Knapsack_problem) — 5-minute read.
   - Krupke, [*CP-SAT Primer Part 4: Parameters*](https://d-krupke.github.io/cpsat-primer/04_parameters.html) — especially the "understanding the log" section.
-- **Environment:** unchanged; we extend `cpsat-kt`.
 
 ## Concepts introduced this chapter
 
@@ -22,7 +21,7 @@ Move from feasibility (CSP) to optimization (COP). By the end you can build an o
 - **Objective value** (incumbent) — the value of the objective in the best feasible solution found *so far*.
 - **Best objective bound** — the solver's proven bound on the true optimum (from LP relaxation, cuts, branch-and-bound). For minimize: bound ≤ optimum ≤ incumbent. For maximize: incumbent ≤ optimum ≤ bound.
 - **Optimality gap** — a measure of the remaining uncertainty, typically `|incumbent - bound| / |incumbent|`. When the solver proves gap = 0 → `OPTIMAL`.
-- **`SolutionCallback`** (Python) / **`solveFlow`** (our cpsat-kt addition) — a way to observe every incumbent as the solver finds it, rather than waiting for the final result.
+- **`SolutionCallback`** — a way to observe every incumbent as the solver finds it, rather than waiting for the final result.
 - **Enumerate all solutions** — `enumerate_all_solutions = True`, which only makes sense for a pure CSP (no objective); turns the solver into an all-solutions finder.
 - **Time limits, gap limits, worker counts** — the three production-critical knobs.
 - **Parallelism and non-monotonic logs** — why the log can *look* like the bound jumps around under `num_search_workers > 1`.
@@ -90,8 +89,6 @@ class Listener(cp_model.CpSolverSolutionCallback):
         print(self.objective_value, self.best_objective_bound)
 ```
 
-For `cpsat-kt`, we'll build a `solveFlow` that emits a `Flow<Solution>` — coroutine-friendly, cancellation-aware, composable with `take`, `debounce`, etc.
-
 ## 3. Worked example by hand — 0-1 knapsack, 4 items
 
 ```
@@ -126,7 +123,7 @@ Optimal: `(1, 1, 0, 0)` → take A and B, value = 7, weight = 5.
 
 During the solver's search, before it proves this optimal, an incumbent could be 6 (take D alone) with bound 7 (LP relaxation says the fractional optimum is 7). Gap = (7 - 6) / 6 ≈ 17%. Solver continues, finds (A, B) with value 7, bound still 7. Gap = 0. Done.
 
-For the Python/Kotlin code below, we'll use a slightly bigger instance (15 items) so the bound/incumbent dance is visible in the log.
+For the Python code below, we'll use a slightly bigger instance (15 items) so the bound/incumbent dance is visible in the log.
 
 ## 4. Python implementation
 
@@ -237,190 +234,6 @@ x = [model.new_int_var(0, it.max_count, f"x_{it.name}") for it in items]
 
 Mostly the same story; the solve gets slightly harder because the search tree fans out by `c[i]+1` at each item instead of 2.
 
-## 5. Kotlin implementation (cpsat-kt + solveFlow extension)
-
-### 5.1 First extend cpsat-kt with `solveFlow`
-
-Add `libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Callbacks.kt`:
-
-```kotlin
-package io.vanja.cpsat
-
-import com.google.ortools.sat.CpSolver
-import com.google.ortools.sat.CpSolverSolutionCallback
-import com.google.ortools.sat.CpSolverStatus
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-data class Solution(
-    val wallTime: Double,
-    val objective: Long,
-    val bound: Long,
-    val values: Assignment,
-)
-
-fun CpModel.solveFlow(params: SolverParams.() -> Unit = {}): Flow<Solution> = channelFlow {
-    val solver = CpSolver()
-    SolverParams().apply(params).applyTo(solver.parameters.toBuilder())
-    val chan = Channel<Solution>(capacity = Channel.BUFFERED)
-
-    val cb = object : CpSolverSolutionCallback() {
-        override fun onSolutionCallback() {
-            // Capture by copy — solver state is shared; we take a snapshot via Assignment
-            // pointing at the solver. Since the flow is consumed live, this works as long
-            // as the consumer doesn't retain Assignment references across callbacks.
-            val snap = Solution(
-                wallTime = wallTime(),
-                objective = objectiveValue().toLong(),
-                bound = bestObjectiveBound().toLong(),
-                values = Assignment(solver),
-            )
-            trySend(snap)
-        }
-    }
-
-    // Run the (blocking) solve on the IO dispatcher.
-    val job = launch(Dispatchers.IO) {
-        try {
-            val status = solver.solve(this@solveFlow.toJava(), cb)
-            // Optional: emit a final Solution on OPTIMAL/FEASIBLE if we haven't already;
-            // callers typically consume until close().
-            close()
-        } catch (e: Throwable) {
-            close(e)
-        }
-    }
-
-    // Propagate cancellation to the solve job if the consumer cancels.
-    awaitClose { job.cancel() }
-}
-```
-
-Notes:
-
-- We use `channelFlow` because `CpSolverSolutionCallback` fires from the solver thread (possibly multiple of them — one per `numSearchWorkers`). `channelFlow` handles thread-safe emit.
-- `Assignment(solver)` captures the solver reference; each `Solution.values[...]` call queries the solver's *current* values at the time of the query. Since incumbents are written atomically in CP-SAT, reading right after the callback fires gives the correct values. (For very defensive code you'd snapshot into a map — do that in v0.2 if needed.)
-- `awaitClose { job.cancel() }` ensures consumer-side cancellation kills the solve. `CpSolver.solve()` checks a cancellation flag internally; interrupting the thread is honored.
-
-Parity test in `libs/cpsat-kt/src/test/kotlin/io/vanja/cpsat/SolveFlowSpec.kt`:
-
-```kotlin
-"solveFlow emits at least one incumbent and terminates" {
-    runTest {
-        val model = cpModel {
-            val x = intVar("x", 0..100)
-            val y = intVar("y", 0..100)
-            constraint { x + y le 50L }
-            maximize { 3L * x + 2L * y }
-        }
-        val seen = mutableListOf<Long>()
-        model.solveFlow { maxTimeInSeconds = 5.0; numSearchWorkers = 1 }
-            .collect { sol -> seen += sol.objective }
-        seen.shouldNotBeEmpty()
-        seen.last() shouldBe 150L  // max is 3*50 + 2*0 = 150
-    }
-}
-```
-
-### 5.2 `Knapsack.kt` with cpsat-kt
-
-```kotlin
-package apps.kt_cp_sat.ch05_optimization
-
-import io.vanja.cpsat.*
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
-
-data class Item(val name: String, val weight: Long, val value: Long)
-
-fun main() = runBlocking {
-    val items = listOf(
-        Item("gold-ring", 2, 7),
-        Item("silver-cup", 3, 5),
-        Item("bronze-bust", 4, 3),
-        Item("emerald", 5, 12),
-        Item("ruby", 5, 10),
-        Item("pearl-necklace", 3, 8),
-        Item("brass-clock", 6, 4),
-        Item("diamond", 7, 20),
-        Item("sapphire", 4, 9),
-        Item("opal", 3, 6),
-        Item("platinum-bar", 8, 18),
-        Item("jade-figurine", 5, 8),
-        Item("amber-stone", 2, 4),
-        Item("ivory-carving", 6, 11),
-        Item("copper-coin", 1, 2),
-    )
-    val capacity = 20L
-
-    val (model, x) = run {
-        lateinit var vars: List<BoolVar>
-        val m = cpModel {
-            vars = items.map { boolVar("x_${it.name}") }
-            constraint {
-                weightedSum(vars.map { constant(1L) }, items.map { it.weight * 1L /* dummy */ })
-                // Cleaner: build LinearExpr manually.
-            }
-            // The idiomatic form:
-            constraint {
-                (items.foldIndexed(constant(0L) as IntVar) { i, acc, it ->
-                    // placeholder — use explicit weightedSum helper
-                    acc
-                }) le capacity
-            }
-            // BEST PRACTICE in cpsat-kt for knapsack:
-            constraint {
-                weightedSum(vars.map { it as IntVar /* BoolVar extends IntVar */ },
-                            items.map { it.weight }) le capacity
-            }
-            maximize {
-                weightedSum(vars.map { it as IntVar }, items.map { it.value })
-            }
-        }
-        m to vars
-    }
-
-    // Stream incumbents
-    model.solveFlow {
-        maxTimeInSeconds = 5.0
-        numSearchWorkers = 8
-        logSearchProgress = true
-    }.collect { sol ->
-        println("t=${"%.3f".format(sol.wallTime)}  obj=${sol.objective}  bound=${sol.bound}")
-    }
-
-    // Final answer
-    val final = model.solveBlocking { maxTimeInSeconds = 5.0; numSearchWorkers = 8 }
-    when (final) {
-        is SolveResult.Optimal, is SolveResult.Feasible -> {
-            println("---")
-            println("final obj = ${(final as? SolveResult.Optimal)?.objective ?: (final as SolveResult.Feasible).objective}")
-            // `final.values[x[i]]` gives each selection.
-        }
-        else -> println("no solution (status=$final)")
-    }
-}
-```
-
-Caveat: the `BoolVar` → `IntVar` cast in `weightedSum(vars.map { it as IntVar }, ...)` is awkward — `BoolVar` in `cpsat-kt` v0.1 is its own wrapper; OR-Tools' Java `BoolVar` extends `IntVar`, but our wrappers are siblings. Fix this as a library improvement: add `fun BoolVar.asIntVar(): IntVar` (wrapping the same Java object) or overload `weightedSum` to accept `Iterable<BoolVar>`. Make that a separate commit before the chapter body — same TDD pattern as Chapter 4.
-
-### 5.3 Early-stop at 5% gap
-
-```kotlin
-val result = model.solveBlocking {
-    maxTimeInSeconds = 30.0
-    numSearchWorkers = 8
-    relativeGapLimit = 0.05
-}
-```
-
-When the solver proves the gap drops below 5%, it stops with status `OPTIMAL` — note: CP-SAT reports `OPTIMAL` when the gap limit is hit, because technically the solution is optimal relative to the gap policy. The actual proven-optimal-to-zero-gap would be `OPTIMAL` with `gap = 0`.
-
 ## 6. MiniZinc implementation (optional)
 
 ```minizinc
@@ -449,17 +262,16 @@ Declarative MIP-ish formulation — every MIP solver (HiGHS, Gurobi) also accept
 
 ## 7. Comparison & takeaways
 
-| Aspect | Python (`CpSolverSolutionCallback`) | Kotlin (`solveFlow` in `cpsat-kt`) |
-|---|---|---|
-| Incumbent streaming | subclass callback | `Flow<Solution>` |
-| Cancellation | `solver.stop_search()` | `coroutineScope.cancel()` |
-| Composition | manual (loop + break) | standard: `.take(5)`, `.debounce(...)`, etc. |
-| Threading | callback fires on solver thread; use locks | channelFlow handles it |
-| Idiomaticness | OK for Python | native, first-class for coroutine-based Kotlin |
+| Aspect | Python (`CpSolverSolutionCallback`) |
+| --- | --- |
+| Incumbent streaming | subclass callback |
+| Cancellation | `solver.stop_search()` |
+| Composition | manual (loop + break) |
+| Threading | callback fires on solver thread; use locks |
+| Idiomaticness | OK for Python |
 
 **Key insight.** *The gap between incumbent and bound is the solver telling you how much more work it thinks is left. Reading the log and the gap is the #1 skill for production optimization.* A model that solves in 100ms with gap 0 and a model that times out at 30min with gap 15% are very different in the real world. The latter is often "good enough" — acknowledge the gap, don't pretend you proved optimal.
 
-**Secondary insight.** *A `Flow<Solution>` is a better interface than a callback for anything non-trivial.* You can `take(1)` for "just the first feasible", `.scan` for trend analysis, `.debounce` to avoid spamming the UI — all standard operators. This is what `cpsat-kt` bought you by choosing coroutines upfront.
 
 **Tertiary insight.** *Parallel workers make the log non-monotonic.* One worker is doing LNS and briefly has a worse bound than another worker proved a second ago; the solver merges bound info but you might see a temporary dip. That's not a bug — it's the portfolio at work. Don't panic at non-monotonic logs.
 
@@ -471,17 +283,17 @@ Declarative MIP-ish formulation — every MIP solver (HiGHS, Gurobi) also accept
 
 **Expected output:** both models solve to optimality; the bounded version has objective ≥ the 0-1 version (more items → more freedom).
 
-**Acceptance criteria:** both languages agree on the optimum. Log the wall times and compare — bounded is harder, expect 2-5× more search.
+**Acceptance criteria:** the bounded and 0-1 models both solve to optimality. Log the wall times and compare — bounded is harder, expect 2-5× more search.
 
 <details><summary>Hint</summary>
 
-In `cpsat-kt`, `intVar("x_$name", 0..maxCount)` instead of `boolVar(...)`. The weighted-sum constraint and objective need no change — they already work on `IntVar`.
+Use `model.new_int_var(0, max_count, ...)` instead of `new_bool_var(...)`. The weighted-sum constraint and objective need no change — they already work on `IntVar`.
 
 </details>
 
 ### Exercise 5.2 — Plot convergence
 
-**Problem.** Use the trace collected in §4.1 (or by consuming `solveFlow` in Kotlin) to plot incumbent + bound over time. One plot in Python (matplotlib); one in Kotlin (use `lets-plot-kotlin` or dump the trace to CSV and plot externally).
+**Problem.** Use the trace collected in §4.1 to plot incumbent + bound over time with matplotlib.
 
 **Expected output:** a PNG showing the two curves converging.
 
@@ -495,7 +307,7 @@ For a small instance the whole solve finishes in <100ms and the plot has 1-2 poi
 
 ### Exercise 5.3 — Stop early at 5% gap
 
-**Problem.** Set `relative_gap_limit = 0.05` (Python: `solver.parameters.relative_gap_limit`; Kotlin: via `solveBlocking { relativeGapLimit = 0.05 }`). Run on a big instance (50 items, random). Compare: (a) wall time, (b) final gap, (c) how much worse the incumbent is vs running to gap 0.
+**Problem.** Set `relative_gap_limit = 0.05` (`solver.parameters.relative_gap_limit`). Run on a big instance (50 items, random). Compare: (a) wall time, (b) final gap, (c) how much worse the incumbent is vs running to gap 0.
 
 **Expected output:** early-stop saves significant time; the incumbent is at most 5% worse (often 0-1% worse).
 
@@ -522,7 +334,7 @@ Build a random instance with `random.seed(42)` to make the result reproducible. 
 
 <details><summary>Hint</summary>
 
-CP-SAT doesn't have a native lex-objective. The "solve, fix, re-solve" pattern is the go-to. In Kotlin, you'll need to update the model — either mutate it in place (add constraint + new `maximize`/`minimize`, which replaces the objective) or build two separate `cpModel { }` blocks sharing an instance data structure. Both work.
+CP-SAT doesn't have a native lex-objective. The "solve, fix, re-solve" pattern is the go-to. You can either mutate the model in place (add the constraint + a new `maximize`/`minimize`, which replaces the objective) or build two separate models sharing an instance data structure. Both work.
 
 </details>
 
@@ -594,5 +406,4 @@ You have full optimization machinery: objectives, bounds, gap, streaming, tuning
 - Krupke, [*CP-SAT Primer Part 4: Parameters*](https://d-krupke.github.io/cpsat-primer/04_parameters.html) — the best deep dive into parameters and the log format.
 - Krupke, [*CP-SAT Log Analyzer*](https://github.com/d-krupke/CP-SAT-Log-Analyzer) — parses the log and plots bound/incumbent over time; the Python version of what you build in Exercise 5.2.
 - Wolsey, [*Integer Programming*](https://www.wiley.com/en-us/Integer+Programming-p-9780471283669) — the canonical IP textbook; chapter on branch-and-bound gives the MIP view of bounds. CP-SAT is hybrid but the LP engine lives inside it and this book's mental model transfers.
-- Kotlin team, [*Asynchronous Flow*](https://kotlinlang.org/docs/flow.html) — `Flow`, `channelFlow`, cancellation basics. Reread §5.1 of this chapter after you've read this.
 - Krupke, [*CP-SAT Primer Part 2: Coding patterns*](https://d-krupke.github.io/cpsat-primer/09_coding_patterns.html) — especially the sections on incremental modeling and lex-objective patterns.

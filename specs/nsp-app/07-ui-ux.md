@@ -1,6 +1,6 @@
 # 07 — UI / UX
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -36,7 +36,7 @@ The application shell (header + footer) renders on every route. The header conta
 
 ```
 +------------------------------------------------------------------------------+
-|  NSP Scheduler                       Backend: [ Python  v ]     Version: 1.0 |
+|  NSP Scheduler                                                Version: 2.0 |
 +------------------------------------------------------------------------------+
 |                                                                              |
 |  [ page content here ]                                                       |
@@ -161,7 +161,6 @@ Goal: collect time limit, worker count, and objective weights in one dialog.
 +------------------------------------------------------------------------------+
 |  Solve: toy-02                                                               |
 |                                                                              |
-|  Backend:              ( ) Python    ( ) Kotlin                              |
 |                                                                              |
 |  Time limit (seconds): [  60  ]        Range 1-3600                          |
 |  Search workers:       [   4  ]        0 = auto                              |
@@ -310,9 +309,8 @@ Goal: disclose version, links, health.
 |  About                                                                       |
 |                                                                              |
 |  Nurse Scheduling App v1.0                                                   |
-|  Backends:                                                                   |
+|  Backend:                                                                    |
 |    Python    http://localhost:8000   [ healthy ]                             |
-|    Kotlin    http://localhost:8080   [ healthy ]                             |
 |                                                                              |
 |  OR-Tools: 9.11.4210                                                         |
 |                                                                              |

@@ -58,7 +58,6 @@ apps/py-cp-sat/
 └── ch13-nsp-v3/             <- stub (INRC-II benchmark-scale + tuning)
 ```
 
-Chapters not present: `ch01` (theory only, no code), `ch03` (Kotlin-only — we build
-`cpsat-kt` there), `ch07`/`ch08` (MiniZinc).
+Chapters not present: `ch01` (theory only, no code), `ch03` (removed with the Kotlin code, ADR 0005), `ch07`/`ch08` (MiniZinc).
 
 See [`../../docs/plan.md`](../../docs/plan.md) for the full chapter map.

@@ -10,7 +10,7 @@ last_updated: 2026-04-19
 
 ## 1. Goal
 
-Switch perspective. Until now you've modeled directly in a solver's API — Python's CP-SAT or the `cpsat-kt` DSL. This chapter introduces **MiniZinc**, a *solver-agnostic* modeling language: you describe *what* the problem is, the MiniZinc compiler flattens your model, and any of a dozen backend solvers runs it. You'll:
+Switch perspective. Until now you've modeled directly in a solver's API — Python's CP-SAT. This chapter introduces **MiniZinc**, a *solver-agnostic* modeling language: you describe *what* the problem is, the MiniZinc compiler flattens your model, and any of a dozen backend solvers runs it. You'll:
 
 - Install MiniZinc and understand its pipeline (`.mzn` + `.dzn` → FlatZinc → solver → solution).
 - Re-solve problems from earlier chapters in MiniZinc: N-Queens, 0-1 knapsack, SEND+MORE=MONEY.
@@ -21,7 +21,7 @@ By the end you should be comfortable reading any MiniZinc file and making small 
 
 ## 2. Before you start
 
-- Chapters 1–6 complete; you've built `cpsat-kt` and used it on classic puzzles.
+- Chapters 1–6 complete; you've used CP-SAT on classic puzzles.
 - Homebrew installed (macOS). On Linux, use your distro package manager or the tarball from minizinc.org.
 - Read [`docs/knowledge/minizinc/overview.md`](../knowledge/minizinc/overview.md) sections 1–4 (what/why/pipeline/language tour).
 
@@ -197,7 +197,7 @@ minizinc --solver com.google.or-tools sendmore.mzn
 minizinc --solver chuffed   sendmore.mzn
 ```
 
-All three return the unique solution in well under 100 ms. The point isn't speed — it's the model being 15 lines vs 40+ in CP-SAT's Python/Kotlin APIs. Declarative concision matters for initial prototyping.
+All three return the unique solution in well under 100 ms. The point isn't speed — it's the model being 15 lines vs 40+ in CP-SAT's Python APIs. Declarative concision matters for initial prototyping.
 
 ## 7. Comparison: backends on the same model
 
@@ -212,35 +212,6 @@ Record wall times across backends for each model above. Typical observations (yo
 | SEND+MORE | — | <0.05s | <0.05s | <0.05s | ~0.2s |
 
 **Takeaway.** *No single backend wins everywhere.* Gecode is great on small-to-medium pure CP. CP-SAT's hybrid engine dominates on harder optimization. MIP solvers (HiGHS, Gurobi) own classic LP-relaxation-friendly problems. The fact that the *same `.mzn`* ran everywhere means you can A/B any new model with a one-flag change.
-
-## 8. Kotlin / Python interop (preview — details in Ch 8)
-
-MiniZinc-Python (official package `minizinc`) lets you run `.mzn` from Python:
-
-```python
-import minizinc
-
-solver = minizinc.Solver.lookup("com.google.or-tools")
-model = minizinc.Model()
-model.add_file("queens.mzn")
-inst = minizinc.Instance(solver, model)
-inst["n"] = 12
-result = inst.solve()
-print(result["q"])
-```
-
-From Kotlin, the equivalent is calling `minizinc` as a subprocess (no official JVM binding yet). A sketch for the appendix:
-
-```kotlin
-val proc = ProcessBuilder("minizinc", "--solver", "com.google.or-tools", "queens.mzn")
-    .redirectErrorStream(true)
-    .start()
-val output = proc.inputStream.bufferedReader().readText()
-proc.waitFor()
-println(output)
-```
-
-In Chapter 8 you'll use MiniZinc as a *design tool*: prototype quickly, then port to CP-SAT once the model is right.
 
 ## 9. When declarative helps / hurts
 
@@ -368,7 +339,7 @@ It makes every global constraint in the MiniZinc library available (`all_differe
 
 ## 12. What this unlocks
 
-You can read and write MiniZinc well enough to prototype problems declaratively. Chapter 8 takes this further: write a small Nurse Scheduling instance in MiniZinc first — validate the *specification* there — then port it to CP-SAT (Python + Kotlin). That workflow becomes the default for anything non-trivial.
+You can read and write MiniZinc well enough to prototype problems declaratively. Chapter 8 takes this further: write a small Nurse Scheduling instance in MiniZinc first — validate the *specification* there — then port it to CP-SAT (Python). That workflow becomes the default for anything non-trivial.
 
 ## 13. Further reading
 

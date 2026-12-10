@@ -1,26 +1,26 @@
 # Chapter 04 — Classic puzzles: N-Queens, SEND+MORE=MONEY, cryptarithmetic
 
-> **Phase 2: CP-SAT basics + build cpsat-kt** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
+> **Phase 2: CP-SAT basics** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
 
 ## Goal
 
-Build fluency with integer variables, boolean variables, and basic global constraints by solving three classic CP puzzles in both Python and Kotlin. By the end you've internalized `AllDifferent`, `AbsEquality`, and half-reification (`OnlyEnforceIf` / `enforceIf`), and `cpsat-kt` has grown to support them.
+Build fluency with integer variables, boolean variables, and basic global constraints by solving three classic CP puzzles in Python. By the end you've internalized `AllDifferent`, `AbsEquality`, and half-reification (`OnlyEnforceIf`).
 
 ## Before you start
 
-- **Prerequisites:** Chapters 1-3. You have working Python + Kotlin CP-SAT setups; `cpsat-kt` v0.1 is in place.
+- **Prerequisites:** Chapters 1-2. You have a working Python CP-SAT setup.
 - **Required reading:**
   - [`knowledge/cp-sat/overview.md §4`](../knowledge/cp-sat/overview.md) — the constraints reference, especially `AllDifferent`, `AbsEquality`, and reification via `onlyEnforceIf`.
   - [`knowledge/cp-theory/overview.md §5`](../knowledge/cp-theory/overview.md) — why `AllDifferent` beats pairwise `!=`, the Hall-interval argument.
   - Google, [*N-queens in CP-SAT*](https://developers.google.com/optimization/cp/queens) — the official walkthrough for the Python version.
   - Google, [*Cryptarithmetic*](https://developers.google.com/optimization/cp/cryptarithmetic) — the SEND+MORE=MONEY example in the official docs.
-- **Environment:** unchanged from Chapter 3. You'll extend `cpsat-kt` mid-chapter.
+- **Environment:** unchanged from Chapter 2.
 
 ## Concepts introduced this chapter
 
 - **`AllDifferent(x₁, …, xₙ)`** — a global constraint enforcing pairwise distinctness with a specialized propagator (Régin's bipartite-matching algorithm).
 - **`AddAbsEquality(t, x)`** — `t = |x|`. Used for diagonals of a safe/unsafe queens formulation, and anywhere you need `|x - y|`.
-- **`OnlyEnforceIf` (Python) / `enforceIf` (cpsat-kt)** — half-reification: "this constraint holds only when the literal is true."
+- **`OnlyEnforceIf`** — half-reification: "this constraint holds only when the literal is true."
 - **Full reification** — `literal ⇔ constraint`; posted as two half-reifications, one per direction.
 - **Symmetry breaking** — adding constraints that eliminate isomorphic duplicate solutions (e.g. `q[0] ≤ n/2` to halve the N-Queens search).
 - **Linearization patterns** — modeling `max`, `abs`, `OR`, `XOR` as integer-linear constraints, since CP-SAT's core is integer-linear + SAT.
@@ -251,185 +251,6 @@ uv run python src/send_more_money.py
 uv run python src/crypt_donald_gerald.py
 ```
 
-## 5. Kotlin implementation (cpsat-kt DSL)
-
-Scaffold at `apps/kt-cp-sat/ch04-puzzles/`. One file per puzzle.
-
-### 5.1 First, extend `cpsat-kt` with `allDifferent` on expressions
-
-Before writing the N-Queens Kotlin, notice: we need `allDifferent(q[i] + i for i in ...)`. v0.1 of `cpsat-kt` only had `allDifferent(vars: Iterable<IntVar>)`. We need a version that takes `Iterable<LinearExpr>`.
-
-Add to `libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt`:
-
-```kotlin
-@JvmName("allDifferentExprs")
-fun CpModel.allDifferent(exprs: Iterable<LinearExpr>) {
-    java.addAllDifferent(exprs.map { it.java }.toTypedArray())
-}
-```
-
-Commit this as a separate commit *before* the N-Queens chapter code. With a test (`libs/cpsat-kt/src/test/kotlin/io/vanja/cpsat/ConstraintsSpec.kt`):
-
-```kotlin
-"allDifferent accepts LinearExpr iterables (for N-Queens diagonals)" {
-    val m = cpModel {
-        val q = List(4) { i -> intVar("q$i", 0..3) }
-        allDifferent(q)
-        allDifferent(q.mapIndexed { i, v -> v + i.toLong() })
-        allDifferent(q.mapIndexed { i, v -> v - i.toLong() })
-    }
-    (m.solveBlocking() is SolveResult.Optimal || m.solveBlocking() is SolveResult.Feasible) shouldBe true
-}
-```
-
-This is the pattern: **chapter discovers missing DSL piece → you extend the library with a failing test first → then use it in the chapter**. Keep those as separate commits in the `libs/cpsat-kt/` module.
-
-### 5.2 `NQueens.kt`
-
-```kotlin
-package apps.kt_cp_sat.ch04_puzzles
-
-import io.vanja.cpsat.*
-import kotlin.system.measureTimeMillis
-import kotlinx.coroutines.runBlocking
-
-fun nQueens(n: Int, enumerateAll: Boolean = false): Long = runBlocking {
-    val model = cpModel {
-        val q = List(n) { i -> intVar("q$i", 0 until n) }
-        allDifferent(q)
-        allDifferent(q.mapIndexed { i, v -> v + i.toLong() })
-        allDifferent(q.mapIndexed { i, v -> v - i.toLong() })
-    }
-    val result = if (enumerateAll) {
-        // For v0.1 of cpsat-kt we don't yet have solveFlow; use solveBlocking with
-        // enumerateAllSolutions and raw Java callback. This motivates Chapter 5's solveFlow.
-        var count = 0L
-        val solver = com.google.ortools.sat.CpSolver()
-        solver.parameters.enumerateAllSolutions = true
-        solver.parameters.maxTimeInSeconds = 30.0
-        val cb = object : com.google.ortools.sat.CpSolverSolutionCallback() {
-            override fun onSolutionCallback() { count++ }
-        }
-        solver.solve(model.toJava(), cb)
-        return@runBlocking count
-    } else {
-        model.solve { maxTimeInSeconds = 30.0 }
-    }
-    if (result is SolveResult.Optimal || result is SolveResult.Feasible) 1L else 0L
-}
-
-fun main() {
-    for (n in listOf(8, 12, 50, 200)) {
-        val enumerate = n <= 12
-        val elapsed = measureTimeMillis {
-            val count = nQueens(n, enumerateAll = enumerate)
-            println("n=$n: ${if (enumerate) "count" else "first-found"}=$count")
-        }
-        println("   elapsed = ${elapsed}ms")
-    }
-}
-```
-
-Expected counts: n=4 → 2, n=8 → 92, n=12 → 14200. For n=50, 200 we only look for a single solution.
-
-### 5.3 `SendMoreMoney.kt`
-
-```kotlin
-package apps.kt_cp_sat.ch04_puzzles
-
-import io.vanja.cpsat.*
-import kotlinx.coroutines.runBlocking
-
-fun sendMoreMoney(): Map<Char, Long>? = runBlocking {
-    val letters = "SENDMORY".toList()
-    var sol: Map<Char, Long>? = null
-
-    val model = cpModel {
-        val v = letters.associateWith { c -> intVar(c.toString(), 0..9) }
-        allDifferent(v.values)
-        constraint { v['S']!! ge 1L }
-        constraint { v['M']!! ge 1L }
-
-        val send = 1000L * v['S']!! + 100L * v['E']!! + 10L * v['N']!! + v['D']!! * 1L
-        val more = 1000L * v['M']!! + 100L * v['O']!! + 10L * v['R']!! + v['E']!! * 1L
-        val money = 10000L * v['M']!! + 1000L * v['O']!! + 100L * v['N']!! + 10L * v['E']!! + v['Y']!! * 1L
-        constraint { (send + more) eq money }  // <-- NOTE: this requires `eq` between LinearExprs; see §5.4
-
-        // Capture solution via a trick: stash the var map and re-read after solve().
-    }
-
-    // … real code factors this out; see solutions folder for the clean version
-    val result = model.solve()
-    // (Solution extraction snipped for brevity — see the scaffold.)
-    sol
-}
-```
-
-### 5.4 Second cpsat-kt extension: `eq` between two LinearExprs
-
-The SEND+MORE code needs `(send + more) eq money` where both sides are `LinearExpr`. v0.1 only supports `LinearExpr eq Long`. Add to `Constraints.kt`:
-
-```kotlin
-infix fun LinearExpr.eq(rhs: LinearExpr): Unit {
-    // We can either: (a) move rhs to LHS as lhs - rhs = 0; (b) use addEquality(lhs, rhs) directly.
-    // OR-Tools Java's addEquality(LinearArgument, LinearArgument) exists:
-    model.java.addEquality(this.java, rhs.java)
-}
-```
-
-Wait — the infix function needs `model` in scope. This is in `ConstraintBuilder`, so the receiver is already scoped. Adjust:
-
-```kotlin
-// In ConstraintBuilder:
-infix fun LinearExpr.eq(rhs: LinearExpr) { model.java.addEquality(this.java, rhs.java) }
-infix fun LinearExpr.le(rhs: LinearExpr) { model.java.addLessOrEqual(this.java, rhs.java) }
-infix fun LinearExpr.ge(rhs: LinearExpr) { model.java.addGreaterOrEqual(this.java, rhs.java) }
-// ... etc
-```
-
-Commit that as a separate library bump before wiring SEND+MORE.
-
-### 5.5 Half-reification extension: `enforceIf`
-
-N-Queens doesn't need it, but exercise 4.3 does — and it's natural to add it here. Add a new file `libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Enforcement.kt`:
-
-```kotlin
-package io.vanja.cpsat
-
-@CpSatDsl
-class EnforcedConstraintBuilder internal constructor(
-    internal val model: CpModel,
-    internal val literal: com.google.ortools.sat.Literal,
-) {
-    infix fun LinearExpr.eq(rhs: Long) {
-        model.java.addEquality(this.java, rhs).onlyEnforceIf(literal)
-    }
-    infix fun LinearExpr.le(rhs: Long) {
-        model.java.addLessOrEqual(this.java, rhs).onlyEnforceIf(literal)
-    }
-    // ... ge, lt, gt, neq
-}
-
-fun CpModel.enforceIf(b: BoolVar, block: EnforcedConstraintBuilder.() -> Unit) {
-    EnforcedConstraintBuilder(this, b.java).block()
-}
-
-fun CpModel.enforceIf(b: BoolVar, negated: Boolean = false, block: EnforcedConstraintBuilder.() -> Unit) {
-    val lit = if (negated) b.java.not() else b.java
-    EnforcedConstraintBuilder(this, lit).block()
-}
-```
-
-For full reification (`b ⇔ constraint`), post both sides:
-
-```kotlin
-val b = boolVar("b")
-enforceIf(b) { x + y eq 10L }       // b ⇒ (x+y=10)
-enforceIf(b, negated = true) { x + y neq 10L }  // ¬b ⇒ (x+y ≠ 10)
-```
-
-The library now supports the reification pattern; exercise 4.3 uses it.
-
 ## 6. MiniZinc implementation (optional)
 
 Declarative reference for the curious — you'll formalize all three in Chapter 7:
@@ -449,17 +270,16 @@ Same three-`alldifferent` pattern. MiniZinc shines here — it's basically the m
 
 ## 7. Comparison & takeaways
 
-| Aspect | Python | Kotlin (via `cpsat-kt`) |
-|---|---|---|
-| N-Queens model size | ~8 lines | ~8 lines |
-| Diagonals expression | `q[i] + i for i in range(n)` | `q.mapIndexed { i, v -> v + i.toLong() }` |
-| `AllDifferent` type | auto-detected (ints, expressions) | overloaded: one for `Iterable<IntVar>`, one for `Iterable<LinearExpr>` |
-| SEND+MORE solution extraction | `{c: solver.value(v[c]) for c in letters}` | `letters.associateWith { result.values[v[it]] }` |
-| Reification | `.only_enforce_if(b)` chained to a constraint | `enforceIf(b) { ... }` block |
-| Wall time (N=50 single-sol) | ~200ms | ~200ms (identical — same solver) |
-| Wall time (N=12 enumerate) | ~3s | ~3s |
+| Aspect | Python |
+| --- | --- |
+| N-Queens model size | ~8 lines |
+| Diagonals expression | `q[i] + i for i in range(n)` |
+| `AllDifferent` type | auto-detected (ints, expressions) |
+| SEND+MORE solution extraction | `{c: solver.value(v[c]) for c in letters}` |
+| Reification | `.only_enforce_if(b)` chained to a constraint |
+| Wall time (N=50 single-sol) | ~200ms |
+| Wall time (N=12 enumerate) | ~3s |
 
-**Key insight.** *Once `cpsat-kt` has `allDifferent(Iterable<LinearExpr>)` and `enforceIf`, Kotlin reads as densely as Python for these puzzles.* The DSL disappeared — what's left is the problem.
 
 **Secondary insight.** *`AllDifferent` over a derived expression (`q[i] + i`) is the canonical way to model "pairwise-distinct function values." Remember the trick.* You'll use it in NSP for shift-pattern constraints ("all nurses' weekly shift signatures differ"), in routing for time-window precedence, everywhere.
 
@@ -469,9 +289,9 @@ Same three-`alldifferent` pattern. MiniZinc shines here — it's basically the m
 
 ### Exercise 4.1 — N=200 queens, what dominates?
 
-**Problem.** Run N-Queens for n = 100, 200, 500 (first-solution only). Measure wall time in both languages. Determine what dominates the runtime: model-building, presolve, search?
+**Problem.** Run N-Queens for n = 100, 200, 500 (first-solution only). Measure wall time. Determine what dominates the runtime: model-building, presolve, search?
 
-**Expected output:** a small table: n, build-time, solve-time, status. The gap between Python and Kotlin should be <2× (the solver is the same C++ core).
+**Expected output:** a small table: n, build-time, solve-time, status. The gap between Python should be <2× (the solver is the same C++ core).
 
 **Acceptance criteria:** you can explain which phase dominates for each n. Hint: add `solver.parameters.log_search_progress = True` and read the log — it tells you presolve time, search time, first-solution time.
 
@@ -489,7 +309,7 @@ N-Queens has three `AllDifferent`s over n variables each. Presolve does very lit
 - `CROSS + ROADS = DANGER` (new letters) — find a solution.
 - Enumerate all solutions to `TWO + TWO = FOUR`. How many are there?
 
-**Expected output:** status and solution/count for each; confirm results match across Python and Kotlin.
+**Expected output:** status and solution/count for each; confirm results match across Python.
 
 **Acceptance criteria:** `CROSS+ROADS=DANGER` has at least one solution printed; TWO+TWO=FOUR has a specific count (let the solver tell you — don't peek online).
 
@@ -515,7 +335,7 @@ Reification pattern: `odd_e ⇔ (E mod 2 == 1)`. CP-SAT has `addModuloEquality(t
 
 ### Exercise 4.4 — Custom cryptarithmetic
 
-**Problem.** Invent your own 3-term cryptarithmetic. Example: `RED + BLUE = GREEN`. Check the letter count (10 letters max — unique digits only). Solve in both languages.
+**Problem.** Invent your own 3-term cryptarithmetic. Example: `RED + BLUE = GREEN`. Check the letter count (10 letters max — unique digits only). Solve.
 
 **Expected output:** a solution, or "infeasible" if your letters don't admit one. Run it by a friend; did they find it fun?
 
@@ -537,11 +357,11 @@ Count letters: R, E, D, B, L, U, G, N = 8 distinct. `RED + BLUE = GREEN` has `GR
 
 <details><summary>Hint</summary>
 
-`model.add(q[0] < q[n-1])` (Python) / `constraint { q[0] lt q.last() }` (Kotlin). For full symmetry breaking in N-Queens, see Gent & Smith, [*Symmetry Breaking in Constraint Programming*](https://research.ing.unitn.it/flinks/GentSmith-1999-ECAI-Symmetry.pdf) — lex-ordering is the standard.
+`model.add(q[0] < q[n-1])`. For full symmetry breaking in N-Queens, see Gent & Smith, [*Symmetry Breaking in Constraint Programming*](https://research.ing.unitn.it/flinks/GentSmith-1999-ECAI-Symmetry.pdf) — lex-ordering is the standard.
 
 </details>
 
-Solutions in `apps/py-cp-sat/ch04-puzzles/solutions/` and `apps/kt-cp-sat/ch04-puzzles/solutions/`. Don't peek before trying.
+Solutions in `apps/py-cp-sat/ch04-puzzles/solutions/`. Don't peek before trying.
 
 ## 9. Self-check
 
@@ -557,7 +377,7 @@ Solutions in `apps/py-cp-sat/ch04-puzzles/solutions/` and `apps/kt-cp-sat/ch04-p
 
 <details><summary>Answer</summary>
 
-`OnlyEnforceIf(literal)` attaches a constraint such that it's enforced only when the literal is true: `literal ⇒ constraint`. That's half-reification. It's not enough when you need the *converse* direction too — e.g. "I want `b` to reflect the truth of `x + y = 10`", meaning `b ⇔ (x + y = 10)`. For that you need *full* reification: post `constraint.only_enforce_if(b)` AND `negated_constraint.only_enforce_if(~b)`. In `cpsat-kt`, `enforceIf(b, negated = true) { ... }` posts the second direction.
+`OnlyEnforceIf(literal)` attaches a constraint such that it's enforced only when the literal is true: `literal ⇒ constraint`. That's half-reification. It's not enough when you need the *converse* direction too — e.g. "I want `b` to reflect the truth of `x + y = 10`", meaning `b ⇔ (x + y = 10)`. For that you need *full* reification: post `constraint.only_enforce_if(b)` AND `negated_constraint.only_enforce_if(~b)`.
 
 </details>
 
@@ -587,7 +407,7 @@ Not directly — it means no feasible `(b, x, …)` assignment exists given *all
 
 ## 10. What this unlocks
 
-You now have fluency with feasibility problems (CSPs) and a fully-loaded `cpsat-kt` for linear / `AllDifferent` / reified work. Chapter 5 moves from "find a solution" to "find the *best* solution" — objectives, bounds, gaps, callbacks, streaming.
+You now have fluency with feasibility problems (CSPs) with linear / `AllDifferent` / reified constraints. Chapter 5 moves from "find a solution" to "find the *best* solution" — objectives, bounds, gaps, callbacks, streaming.
 
 ## 11. Further reading
 

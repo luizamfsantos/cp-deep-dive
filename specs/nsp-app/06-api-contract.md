@@ -1,11 +1,11 @@
 # 06 — API Contract
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
 
-The HTTP contract that both backends implement. The machine-readable source of truth is [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml) (OpenAPI 3.1). This section summarises that contract in prose, defines the error envelope, pagination, idempotency, CORS, and versioning, and describes each endpoint's intent.
+The HTTP contract that the backend implements. The machine-readable source of truth is [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml) (OpenAPI 3.1). This section summarises that contract in prose, defines the error envelope, pagination, idempotency, CORS, and versioning, and describes each endpoint's intent.
 
 ## Source of truth
 
@@ -26,12 +26,12 @@ v1.0 does not version the API path. All endpoints are served at the root. A v2 A
 
 ## Servers
 
-| Environment | Python backend | Kotlin backend |
-|---|---|---|
-| Local development | `http://localhost:8000` | `http://localhost:8080` |
-| Docker compose | `http://py-api:8000` (internal) | `http://kt-api:8080` (internal) |
+| Environment | Python backend |
+| --- | --- |
+| Local development | `http://localhost:8000` |
+| Docker compose | `http://py-api:8000` (internal) |
 
-Both backends listen on HTTP only in v1.0. TLS termination is deferred to ingress.
+The backend listens on HTTP only in v1.0. TLS termination is deferred to ingress.
 
 ## Endpoint index
 
@@ -299,7 +299,7 @@ Idempotency is optional; omitting the header is the recommended default for UI-d
 
 ## CORS
 
-Both backends configure CORS as follows:
+The backend configures CORS as follows:
 
 | Directive | Value (default) |
 |---|---|

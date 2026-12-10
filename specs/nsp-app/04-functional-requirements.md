@@ -1,6 +1,6 @@
 # 04 — Functional Requirements
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -17,7 +17,7 @@ This section also defines the eight hard constraints (HC-1..HC-8) and five soft 
 | Solve orchestration | FR-08..FR-14 | MUST (8-12), SHOULD (13-14) |
 | Schedule viewing | FR-15..FR-19 | MUST (15, 17, 19), SHOULD (16, 18) |
 | Constraint reporting | FR-20..FR-22 | MUST (20-21), SHOULD (22) |
-| Backend switching | FR-23..FR-25 | MUST |
+| HTTP contract | FR-23 (FR-24, FR-25 withdrawn) | MUST |
 | Operational endpoints | FR-26..FR-28 | MUST |
 
 ---
@@ -216,29 +216,21 @@ This section also defines the eight hard constraints (HC-1..HC-8) and five soft 
 
 ## Backend switching
 
-### FR-23: Identical HTTP contract across backends
+### FR-23: HTTP contract
 
-**Description:** Both the Python backend (`apps/py-api/`) and the Kotlin backend (`apps/kt-api/`) shall implement the OpenAPI contract in [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml) identically: same paths, methods, request shapes, response shapes, and status codes.
+**Description:** The Python backend (`apps/py-api/`) shall implement the OpenAPI contract in [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml): same paths, methods, request shapes, response shapes, and status codes.
 
-**Traces from:** US-13, US-14.
+**Traces from:** US-14.
 **Traces to:** AC-24.
 **Priority:** MUST.
 
-### FR-24: Equivalent-quality output across backends
+### FR-24: *(Withdrawn in v2.0)*
 
-**Description:** For any given instance, `SolverParams`, and random seed, the two backends shall produce equivalent-quality schedules: the objective values shall agree within ±5 % or the coverage shall be identical.
+Equivalent-quality output across backends. Removed with the Kotlin backend ([ADR 0005](../../docs/adr/0005-drop-kotlin.md)). The ID is retired.
 
-**Traces from:** US-13.
-**Traces to:** AC-25.
-**Priority:** MUST.
+### FR-25: *(Withdrawn in v2.0)*
 
-### FR-25: Frontend backend selector
-
-**Description:** The frontend shall expose a backend selector in the application header; the selection shall persist in `localStorage` and be applied to subsequent requests.
-
-**Traces from:** US-13.
-**Traces to:** AC-26.
-**Priority:** MUST.
+Frontend backend selector. Removed with the Kotlin backend. The ID is retired.
 
 ---
 
@@ -246,7 +238,7 @@ This section also defines the eight hard constraints (HC-1..HC-8) and five soft 
 
 ### FR-26: Health endpoint
 
-**Description:** Each backend shall expose `GET /health` returning `{"status": "ok", "service": "py-api"|"kt-api"}` with HTTP 200 when the process is up and the database is reachable, or `{"status": "degraded", ...}` with HTTP 200 otherwise.
+**Description:** The backend shall expose `GET /health` returning `{"status": "ok", "service": "py-api"}` with HTTP 200 when the process is up and the database is reachable, or `{"status": "degraded", ...}` with HTTP 200 otherwise.
 
 **Traces from:** (operational).
 **Traces to:** AC-27.
@@ -254,7 +246,7 @@ This section also defines the eight hard constraints (HC-1..HC-8) and five soft 
 
 ### FR-27: Version endpoint
 
-**Description:** Each backend shall expose `GET /version` returning `{"version": ..., "ortools": ..., "runtime": ...}` per the `VersionResponse` schema.
+**Description:** The backend shall expose `GET /version` returning `{"version": ..., "ortools": ..., "runtime": ...}` per the `VersionResponse` schema.
 
 **Traces from:** (operational).
 **Traces to:** AC-28.
@@ -262,7 +254,7 @@ This section also defines the eight hard constraints (HC-1..HC-8) and five soft 
 
 ### FR-28: Serve OpenAPI document
 
-**Description:** Each backend shall serve the OpenAPI 3.1 document at `GET /openapi.yaml` byte-identical to the checked-in [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml).
+**Description:** The backend shall serve the OpenAPI 3.1 document at `GET /openapi.yaml` byte-identical to the checked-in [`apps/shared/openapi.yaml`](../../apps/shared/openapi.yaml).
 
 **Traces from:** US-19.
 **Traces to:** AC-29.
@@ -465,9 +457,9 @@ Every FR maps to at least one user story and at least one acceptance criterion:
 | FR-20 | US-20 | AC-21 |
 | FR-21 | US-10 | AC-22 |
 | FR-22 | US-10, US-20 | AC-23 |
-| FR-23 | US-13, US-14 | AC-24 |
-| FR-24 | US-13 | AC-25 |
-| FR-25 | US-13 | AC-26 |
+| FR-23 | US-14 | AC-24 |
+| FR-24 | withdrawn | withdrawn (AC-25) |
+| FR-25 | withdrawn | withdrawn (AC-26) |
 | FR-26 | (operational) | AC-27 |
 | FR-27 | (operational) | AC-28 |
 | FR-28 | US-19 | AC-29 |

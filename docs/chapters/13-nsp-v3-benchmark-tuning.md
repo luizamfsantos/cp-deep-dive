@@ -4,7 +4,7 @@
 
 ## Goal
 
-Take an INRC-II benchmark instance (30–120 nurses × 4–8 weeks), get a baseline solve, and **tune the solver** — workers, hints, linearization, presolve, LNS — to find the single biggest win on your hardware. Compare Python vs Kotlin (should be within noise — the solver is C++). Emit a benchmark table you can cite.
+Take an INRC-II benchmark instance (30–120 nurses × 4–8 weeks), get a baseline solve, and **tune the solver** — workers, hints, linearization, presolve, LNS — to find the single biggest win on your hardware. Emit a benchmark table you can cite.
 
 ## Before you start
 
@@ -41,13 +41,12 @@ The win isn't one magic parameter. It's:
 4. **Parallel, but don't over-subscribe.** Match *physical* cores; hyperthreading often hurts.
 5. **Cap with a relative gap.** Optimality is luxury; 2% gap is fine.
 
-Kotlin vs Python: **the solver is identical C++.** Any time difference is JVM warm-up, protobuf marshaling, or your own hot-path code. Expect them to converge within ±10% on a fair run.
 
 ## 2. Formal definition
 
 ### 2.1 Benchmark metrics
 
-Define metrics in `benchmarks/metrics.py` / `Metrics.kt`:
+Define metrics in `benchmarks/metrics.py`:
 
 | Metric | Definition |
 |---|---|
@@ -267,95 +266,6 @@ def build_highs(instance):
 
 Compare times. HiGHS is a fine MILP; for NSP-shaped combinatorial logic, expect CP-SAT to dominate on all but the smallest instances.
 
-## 5. Kotlin implementation (via `cpsat-kt`)
-
-```kotlin
-// apps/kt-cp-sat/ch13-nsp-v3/src/main/kotlin/Benchmark.kt
-package ch13
-
-import io.vanja.cpsat.*
-import ch11.*
-import ch12.*
-import java.nio.file.Path
-import kotlin.time.measureTimedValue
-
-data class RunResult(
-    val params: Map<String, Any>,
-    val status: String,
-    val ttf: Double,
-    val tto: Double,
-    val bestObj: Long?,
-    val bestBound: Double?,
-    val gap: Double,
-    val wallSeconds: Double,
-)
-
-fun runOnce(
-    inst: InstanceDef,
-    params: Map<String, Any>,
-    weights: Weights = Weights(),
-): RunResult {
-    val (model, vars) = buildModel(inst)
-    model.addSoftObjective(vars, preferences = emptyMap(), partners = emptyList(), weights)
-
-    // Stream incumbents via solveFlow to capture TTF
-    var ttf = Double.POSITIVE_INFINITY
-    val startNs = System.nanoTime()
-
-    // For a one-shot final result:
-    val (result, dur) = measureTimedValue {
-        model.solveBlocking {
-            maxTimeInSeconds = (params["maxTimeInSeconds"] as? Double) ?: 300.0
-            numSearchWorkers = (params["numSearchWorkers"] as? Int) ?: 8
-            linearizationLevel = (params["linearizationLevel"] as? Int) ?: 1
-            cpModelPresolve = (params["cpModelPresolve"] as? Boolean) ?: true
-            relativeGapLimit = (params["relativeGapLimit"] as? Double) ?: 0.0
-            logSearchProgress = (params["log"] as? Boolean) ?: false
-        }
-    }
-
-    val wall = dur.inWholeMilliseconds / 1000.0
-    val status = result.javaClass.simpleName
-    val best = when (result) {
-        is SolveResult.Optimal -> result.objective
-        is SolveResult.Feasible -> result.objective
-        else -> null
-    }
-    val bound = (result as? SolveResult.Feasible)?.bound?.toDouble()
-    val gap = (result as? SolveResult.Feasible)?.gap ?: 0.0
-
-    return RunResult(params, status, ttf, wall, best, bound, gap, wall)
-}
-
-fun sweep(inst: InstanceDef, grid: List<Map<String, Any>>, out: Path) {
-    val rows = grid.map { runOnce(inst, it) }
-    out.toFile().bufferedWriter().use { w ->
-        w.write("status,wallSeconds,bestObj,gap,params\n")
-        rows.forEach {
-            w.write("${it.status},${it.wallSeconds},${it.bestObj},${it.gap},${it.params}\n")
-        }
-    }
-}
-
-fun main(args: Array<String>) {
-    val inst = InstanceLoader.load(Path.of(args[0]))
-    val base = mapOf<String, Any>(
-        "maxTimeInSeconds" to 300.0,
-        "numSearchWorkers" to 8,
-        "linearizationLevel" to 1,
-        "cpModelPresolve" to true,
-        "relativeGapLimit" to 0.0,
-    )
-    val grid = buildList {
-        for (w in listOf(1, 2, 4, 8)) add(base + ("numSearchWorkers" to w))
-        for (l in listOf(0, 1, 2)) add(base + ("linearizationLevel" to l))
-        for (p in listOf(true, false)) add(base + ("cpModelPresolve" to p))
-        for (g in listOf(0.0, 0.05, 0.10)) add(base + ("relativeGapLimit" to g))
-    }
-    sweep(inst, grid, Path.of(args.getOrNull(1) ?: "bench.csv"))
-}
-```
-
 ## 6. MiniZinc implementation (optional)
 
 MiniZinc + CP-SAT backend on INRC-II is a valid baseline. Skip unless you want to validate your model against a declarative twin.
@@ -376,7 +286,6 @@ Expected pattern on `n040w4` (rough targets, YMMV on your hardware):
 | + hint (prev month) | 85 | 600k | 139 | 2% |
 | + gap=5% | 72 | 500k | 144 | 5% (reported: `FEASIBLE` with bound) |
 
-Python vs Kotlin: wall-clock within ±10%. JVM warm-up accounts for ~0.5s on first solve; after warm-up, identical.
 
 **Key insight:** The single biggest lever on real NSP is usually **warm-start hints** from last month's schedule. Presolve-on and `linearization_level=2` are close seconds. More workers helps up to physical cores; hyperthreading often *hurts*.
 
@@ -403,13 +312,7 @@ Freeze previous weeks' `x` values; carry rolling counts (consec working days, we
 **Exercise 13-D: Ten-instance benchmark script.** Write `benchmarks/run_all.py` that loops over `{n030w4, n040w4, n050w4, n060w4, n080w4, n100w4, n120w4}` and `{n030w8, …, n120w8}`. Use a time budget of 5 min per instance. Output a CSV. Commit.
 
 <details><summary>Hint</summary>
-Log each instance's outcome with status + best_obj + gap + wall. Use `subprocess.run` or `ProcessPoolExecutor` to isolate JVM restarts / Python instances cleanly.
-</details>
-
-**Exercise 13-E: Python vs Kotlin head-to-head.** On `n040w4`, run both stacks 5 times each (restart process between runs; warm up JVM with a 1-second dummy solve first). Record wall-time; compute mean + stdev. Conclude: noise-level? If >10% consistent difference, investigate (it's almost certainly JVM start-up or a model-build inefficiency, not the solver).
-
-<details><summary>Hint</summary>
-Suspect culprits: kotlinx-serialization parse time, lambda allocations in `cpsat-kt`, protobuf builder overhead. Run a profiler (async-profiler for JVM, py-spy for Python) to locate.
+Log each instance's outcome with status + best_obj + gap + wall. Use `subprocess.run` or `ProcessPoolExecutor` to isolate Python instances cleanly.
 </details>
 
 ## 9. Self-check

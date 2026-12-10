@@ -35,7 +35,7 @@ export function meta(_: Route.MetaArgs) {
 }
 
 interface BackendTarget {
-  key: "python" | "kotlin";
+  key: "python";
   label: string;
   baseUrl: string;
   stack: string;
@@ -43,19 +43,12 @@ interface BackendTarget {
 
 function getTargets(): BackendTarget[] {
   const pyUrl = import.meta.env.VITE_PY_API_URL ?? "http://localhost:8000";
-  const ktUrl = import.meta.env.VITE_KT_API_URL ?? "http://localhost:8080";
   return [
     {
       key: "python",
       label: "Python",
       baseUrl: pyUrl,
       stack: "FastAPI + OR-Tools CP-SAT",
-    },
-    {
-      key: "kotlin",
-      label: "Kotlin",
-      baseUrl: ktUrl,
-      stack: "Ktor 3 + cpsat-kt (OR-Tools CP-SAT)",
     },
   ];
 }
@@ -98,8 +91,8 @@ export default function About() {
           <p className="max-w-2xl text-sm text-muted-foreground">
             A learning-grade yet practical reference implementation of the
             Nurse Scheduling Problem, solved with Google OR-Tools CP-SAT via
-            twin backends (Python FastAPI and Kotlin Ktor 3) and a single
-            React 19 + React Router v7 frontend.
+            a Python FastAPI backend and a React 19 + React Router v7
+            frontend.
           </p>
         </header>
 
@@ -161,11 +154,10 @@ export default function About() {
         </div>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">Backends</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Backend</h2>
           <p className="text-sm text-muted-foreground">
-            Both backends implement the same OpenAPI 3.1 contract. You can
-            switch between them anywhere in the app — your query cache is
-            scoped by backend, so there's no cross-contamination.
+            The backend implements an OpenAPI 3.1 contract shared with this
+            frontend.
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             {targets.map((t, i) => {
@@ -194,7 +186,7 @@ export default function About() {
             <LinkRow
               href="/openapi.yaml"
               label="OpenAPI 3.1 spec"
-              description="Wire contract shared by both backends and the frontend."
+              description="Wire contract shared by the backend and the frontend."
             />
             <LinkRow
               href="https://developers.google.com/optimization/cp/cp_solver"
@@ -205,7 +197,7 @@ export default function About() {
             <LinkRow
               href="https://github.com/"
               label="Source on GitHub"
-              description="Repository with Python, Kotlin, MiniZinc, and docs."
+              description="Repository with Python, MiniZinc, and docs."
               external
               icon={<GitForkIcon className="size-4" />}
             />
@@ -291,7 +283,7 @@ function BackendCard({
           value={
             versionData?.service ??
             healthData?.service ??
-            (target.key === "python" ? "py-api" : "kt-api")
+            "py-api"
           }
         />
         <Row

@@ -1,6 +1,6 @@
 # 08 — Data Model
 
-> **Status:** LOCKED v1.0
+> **Status:** LOCKED v2.0 (amended from v1.0 by ADR 0005)
 > **Last updated:** 2026-04-19
 
 ## Purpose
@@ -9,12 +9,7 @@ Persistence shapes. The domain entities in [03-domain-model.md](03-domain-model.
 
 ## Storage engine
 
-v1.0 uses SQLite on local disk. Both backends open a single database file:
-
-- Python backend: `apps/py-api/data/nsp.sqlite` (via SQLModel).
-- Kotlin backend: `apps/kt-api/data/nsp.sqlite` (via Exposed).
-
-The two backends do not share a database file in v1.0 — they maintain independent local stores. A future Postgres migration would switch both to a shared database; the ADR for that is deferred (out of scope for v1.0).
+v1.0 uses SQLite on local disk. The backend opens a single database file: `apps/py-api/data/nsp.sqlite` (via SQLModel). A future Postgres migration is deferred (out of scope).
 
 Why SQLite:
 - Zero-install, file-based, sufficient for teaching-scale data volumes (< 10 GB).
@@ -133,7 +128,7 @@ CREATE UNIQUE INDEX idx_solve_jobs_idempotency
   ON solve_jobs(idempotency_key) WHERE idempotency_key IS NOT NULL;
 ```
 
-`expires_at` is set to `created_at + 30 days` on insert. A periodic job (Python: APScheduler; Kotlin: coroutine timer) deletes rows with `expires_at < now()` — see retention below.
+`expires_at` is set to `created_at + 30 days` on insert. A periodic job (APScheduler) deletes rows with `expires_at < now()` — see retention below.
 
 ### `schedules`
 
@@ -197,12 +192,7 @@ CREATE INDEX idx_violations_code        ON violations(code);
 
 ## Migration approach
 
-Each backend uses a migration toolchain native to its stack:
-
-- **Python backend** — Alembic. Migration scripts live in `apps/py-api/alembic/versions/`. The initial migration (v1.0) creates all five tables above. Subsequent migrations are additive or data-migrating; destructive migrations require an ADR.
-- **Kotlin backend** — Exposed's built-in DDL + Flyway for explicit migrations. Scripts live in `apps/kt-api/src/main/resources/db/migration/`. Naming: `V0001__initial_schema.sql`.
-
-CI runs both migration toolchains against a fresh SQLite file and verifies that the resulting schema is identical (up to SQLite-vendor trivia). A drift test compares the two backends' schemas after applying all migrations.
+The backend uses Alembic for migrations. Scripts live in `apps/py-api/alembic/versions/`. The initial migration creates all five tables above. Subsequent migrations are additive or data-migrating; destructive migrations require an ADR.
 
 ### Seed data
 
@@ -283,6 +273,4 @@ There is no bulk-export endpoint in v1.0.
 - SQLite JSON1 extension — <https://www.sqlite.org/json1.html>
 - SQLite WAL journal mode — <https://www.sqlite.org/wal.html>
 - SQLModel — <https://sqlmodel.tiangolo.com/>
-- Kotlin Exposed — <https://github.com/JetBrains/Exposed>
 - Alembic — <https://alembic.sqlalchemy.org/>
-- Flyway — <https://flywaydb.org/>

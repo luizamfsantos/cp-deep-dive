@@ -157,7 +157,7 @@ Test: `tests/e2e/solve_toy.spec.ts`.
 
 ## 4. Writing the spec — step by step
 
-There is no §4 Python and §5 Kotlin in this chapter. The work *is* the markdown. Here's the playbook.
+There is no §4 Python implementation in this chapter. The work *is* the markdown. Here's the playbook.
 
 ### Step 1 — Draft 00 and 01 together
 
@@ -434,7 +434,7 @@ Every FR gets ≥1 AC. Every AC is testable (name the test file). Use the same G
 
 Mapped to: FR-6, FR-10.
 
-Tests: `apps/py-api/tests/test_cancel.py`, `apps/kt-api/src/test/kotlin/CancelSpec.kt`, `apps/web/e2e/cancel.spec.ts`.
+Tests: `apps/py-api/tests/test_cancel.py`, `apps/web/e2e/cancel.spec.ts`.
 ```
 
 ### Step 10 — Review and lock
@@ -540,7 +540,7 @@ A named, tagged artifact that downstream work can quote. Any later change produc
 
 ## 10. What this unlocks
 
-With `specs/nsp-app/` tagged at v1.0 and `apps/shared/openapi.yaml` validated, you can implement the **two backends (FastAPI + Ktor)** against the same contract in **Chapter 15**.
+With `specs/nsp-app/` tagged at v1.0 and `apps/shared/openapi.yaml` validated, you can implement the **backend (FastAPI)** against the contract in **Chapter 15**.
 
 ## 11. Further reading
 

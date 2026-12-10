@@ -61,31 +61,17 @@ wrapper just needs a progress callback wired in.
 
 ## Reproducing
 
-```bash
-./benchmarks/run-baseline.sh            # -> results/2026-04-baseline/
-./benchmarks/run-baseline.sh my-run-id  # -> results/my-run-id/
-```
+The runner that produced `2026-04-baseline/` was Kotlin and has been removed
+([ADR 0005](../../docs/adr/0005-drop-kotlin.md)). To reproduce those numbers,
+check out the `kotlin-archive` tag and run `./benchmarks/run-baseline.sh` there.
+A Python replacement is future work.
 
-Override env vars:
+## Solver notes (historical baseline)
 
-- `SOLVERS=cpsat,choco` — subset the solver list.
-- `INSTANCES=data/nsp/toy-01.json` — single-instance runs.
-- `TIME_LIMIT=60` — longer budget.
+- **cpsat** — `nsp_core.solve(objective="weighted")` via a thin Python wrapper.
+- **timefold** — the Timefold port (removed); objective = `-softScore`.
+- **choco** — the Choco port (removed); objective = the model's minimised total.
 
-The runner honours `--solvers`, `--instances`, `--time-limit`, `--out`,
-`--run-id`, and `--project-root`.
-
-## Solver notes
-
-- **cpsat** — runs `nsp_core.solve(objective="weighted")` via a thin
-  `scripts/cpsat_bench.py` wrapper that emits one machine-readable line.
-- **timefold** — `apps/alt-solver/timefold` app; objective = `-softScore` so
-  "smaller is better" matches the repo-wide convention.
-- **choco** — `apps/alt-solver/choco` app; objective = the model's
-  minimised total (SC-1 + SC-2 spread).
-
-Three solvers, three paradigms — their objectives are comparable in
-direction (smaller is better) but not in absolute units: CP-SAT's weighted
-sum embeds the full `ObjectiveWeights` (`preference=10, fairness=5, ...`),
-Timefold and Choco use flat `1`-per-unit weights in these ports. Compare
-feasibility and convergence shape first, objective values second.
+The three solvers' objectives are comparable in direction (smaller is better)
+but not in absolute units: CP-SAT's weighted sum embeds the full
+`ObjectiveWeights`, while Timefold and Choco used flat `1`-per-unit weights.

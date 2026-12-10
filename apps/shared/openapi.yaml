@@ -4,8 +4,7 @@ info:
   version: 1.0.0
   summary: Nurse Scheduling Problem service contract (locked spec v1.0).
   description: |
-    Shared contract implemented identically by `apps/py-api/` (FastAPI) and
-    `apps/kt-api/` (Ktor 3). The spec at `specs/nsp-app/06-api-contract.md`
+    Contract implemented by `apps/py-api/` (FastAPI). The spec at `specs/nsp-app/06-api-contract.md`
     is the prose source of truth; this OpenAPI document wins on shape.
   license:
     name: Apache-2.0
@@ -13,8 +12,6 @@ info:
 servers:
   - url: http://localhost:8000
     description: Python (FastAPI) backend — default dev port.
-  - url: http://localhost:8080
-    description: Kotlin (Ktor 3) backend — default dev port.
 tags:
   - name: meta
     description: Service health, version, OpenAPI document, Prometheus metrics.
@@ -384,7 +381,7 @@ components:
           enum: [ok, degraded]
         service:
           type: string
-          description: Short service identifier ('py-api' or 'kt-api').
+          description: Short service identifier ('py-api').
         checks:
           type: object
           additionalProperties: true

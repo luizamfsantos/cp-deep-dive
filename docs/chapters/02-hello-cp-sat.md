@@ -1,19 +1,17 @@
-# Chapter 02 — Hello, CP-SAT (Python + raw Kotlin)
+# Chapter 02 — Hello, CP-SAT
 
-> **Phase 2: CP-SAT basics + build cpsat-kt** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
+> **Phase 2: CP-SAT basics** · Estimated: ~3h · Status: ready-to-start · Last updated: 2026-04-19
 
 ## Goal
 
-Build and solve your first CP-SAT model end-to-end in both languages. In Python, experience how pleasant the first-party API is. In Kotlin, experience how *painful* the raw Java API is — on purpose — so the motivation for building `cpsat-kt` in Chapter 3 lands hard.
+Build and solve your first CP-SAT model end-to-end. In Python, experience how pleasant the first-party API is.
 
 ## Before you start
 
 - **Prerequisites:** Chapter 1 (you know CSP/COP, propagation, global constraints by name).
-- **Required reading:** [`knowledge/cp-sat/overview.md §1-3`](../knowledge/cp-sat/overview.md) for what CP-SAT is and core API shape. [`knowledge/cp-sat/python-vs-kotlin.md §1-5`](../knowledge/cp-sat/python-vs-kotlin.md) for the install story and side-by-side API diff table.
+- **Required reading:** [`knowledge/cp-sat/overview.md §1-3`](../knowledge/cp-sat/overview.md) for what CP-SAT is and core API shape.
 - **Environment:**
   - **Python 3.12+** via **uv** — install uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`), verify with `uv --version`.
-  - **JDK 25** — `brew install openjdk@25` (macOS) or Adoptium equivalent. Verify with `java -version` showing `25`.
-  - **Kotlin 2.1+ and Gradle 9** — no install needed beyond the Gradle wrapper; the chapter scaffold ships with `./gradlew`.
   - No MiniZinc yet (that's Chapter 7).
 
 ## Concepts introduced this chapter
@@ -24,8 +22,6 @@ Build and solve your first CP-SAT model end-to-end in both languages. In Python,
 - **`BoolVar`** — a 0/1 integer variable with the extra trick `.not()` (for half-reification).
 - **Status codes** — `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `MODEL_INVALID`, `UNKNOWN`. The semantics of each (§4.3).
 - **`solver.value(x)`** — pull a variable's assigned value after `solve()`.
-- **`Loader.loadNativeLibraries()`** — a JVM-only incantation that you *must* call before touching anything in `com.google.ortools.sat.*`, or you get `UnsatisfiedLinkError` at runtime (not compile time).
-- **Linear expressions the hard way** — why `model.add(3*x + 2*y == 12)` reads like math in Python but becomes `LinearExpr.newBuilder().addTerm(x, 3L).addTerm(y, 2L).build()` in raw Kotlin.
 
 ## 1. Intuition — the same equation in two skins
 
@@ -48,18 +44,18 @@ The solver will find the same thing — much faster — without your hand-tracin
 
 CP-SAT uses a **model-builder** pattern. You never mutate a running solver. You build a `CpModel`, call `solver.solve(model)`, and read back the results. Under the hood the `CpModel` is a thin typed wrapper over a protobuf (`CpModelProto`) — this is why the model is freely cloneable, serializable, and inspectable.
 
-| Concept | Python | Java (called from Kotlin) |
-|---|---|---|
-| Problem container | `cp_model.CpModel()` | `CpModel()` |
-| Solver | `cp_model.CpSolver()` | `CpSolver()` |
-| Integer var in `[0, 10]` | `model.new_int_var(0, 10, "x")` | `model.newIntVar(0L, 10L, "x")` |
-| Boolean var | `model.new_bool_var("b")` | `model.newBoolVar("b")` |
-| Linear constraint | `model.add(3*x + 2*y == 12)` | `model.addEquality(LinearExpr.weightedSum(arr, coeffs), 12L)` |
-| Maximize | `model.maximize(x + y)` | `model.maximize(LinearExpr.sum(arr))` |
-| Solve | `status = solver.solve(model)` | `val status = solver.solve(model)` |
-| Get value | `solver.value(x)` | `solver.value(x)` |
+| Concept | Python |
+| --- | --- |
+| Problem container | `cp_model.CpModel()` |
+| Solver | `cp_model.CpSolver()` |
+| Integer var in `[0, 10]` | `model.new_int_var(0, 10, "x")` |
+| Boolean var | `model.new_bool_var("b")` |
+| Linear constraint | `model.add(3*x + 2*y == 12)` |
+| Maximize | `model.maximize(x + y)` |
+| Solve | `status = solver.solve(model)` |
+| Get value | `solver.value(x)` |
 
-In Python, `IntVar` overloads `__add__`, `__mul__`, `__le__`, `__eq__`, etc. — arithmetic expressions *are* linear-expression objects, and `model.add(<expr> <op> <rhs>)` figures out which constraint kind to post. In raw Java (therefore raw Kotlin), you must explicitly build `LinearExpr` objects: `LinearExpr.newBuilder().addTerm(x, 3L).addTerm(y, 2L).build()`. No operator overloading, no `==` on `IntVar`, and — crucially for beginners — no compile-time help: if you try to write `3 * x + 2 * y` in Kotlin with raw OR-Tools classes, the compiler rejects it.
+In Python, `IntVar` overloads `__add__`, `__mul__`, `__le__`, `__eq__`, etc. — arithmetic expressions *are* linear-expression objects, and `model.add(<expr> <op> <rhs>)` figures out which constraint kind to post.
 
 ### Status codes
 
@@ -208,183 +204,6 @@ uv run pytest -q
 4. `solver.parameters.max_time_in_seconds = 5.0` — always set a time limit, even on toy models. Production models must.
 5. `solver.solve(model)` — returns a status code. Branch on it. Never blindly call `solver.value(x)` before checking the status — you'll read garbage.
 
-## 5. Kotlin implementation (raw Java API — on purpose, the painful way)
-
-Scaffold at `apps/kt-cp-sat/ch02-hello/`. Structure:
-
-```
-apps/kt-cp-sat/ch02-hello/
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle/
-│   ├── libs.versions.toml
-│   └── wrapper/...
-├── gradlew, gradlew.bat
-├── src/
-│   ├── main/kotlin/Main.kt
-│   └── test/kotlin/MainTest.kt
-└── README.md
-```
-
-`gradle/libs.versions.toml`:
-
-```toml
-[versions]
-kotlin = "2.1.20"
-ortools = "9.15.6755"
-kotest = "5.9.1"
-
-[libraries]
-ortools-java = { module = "com.google.ortools:ortools-java", version.ref = "ortools" }
-kotest-runner = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
-
-[plugins]
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-```
-
-`build.gradle.kts`:
-
-```kotlin
-plugins {
-    alias(libs.plugins.kotlin.jvm)
-    application
-}
-
-repositories { mavenCentral() }
-
-dependencies {
-    implementation(libs.ortools.java)
-    testImplementation(libs.kotest.runner)
-}
-
-kotlin { jvmToolchain(25) }
-
-application {
-    mainClass = "MainKt"
-}
-
-tasks.test { useJUnitPlatform() }
-```
-
-`src/main/kotlin/Main.kt` — **raw Java API through Kotlin, deliberately unsugared**:
-
-```kotlin
-import com.google.ortools.Loader
-import com.google.ortools.sat.CpModel
-import com.google.ortools.sat.CpSolver
-import com.google.ortools.sat.CpSolverStatus
-import com.google.ortools.sat.IntVar
-import com.google.ortools.sat.LinearExpr
-
-fun main() {
-    // 1. Boot the native library. WITHOUT THIS CALL YOU GET UnsatisfiedLinkError AT RUNTIME.
-    //    Not at compile time — runtime. Worst kind of error for a beginner. Do it first, always.
-    Loader.loadNativeLibraries()
-
-    val model = CpModel()
-
-    // 2. Variables. Note the mandatory Long bounds (0L, 10L) — Int literals here cause
-    //    overload ambiguity and a cryptic "cannot find method" error at compile time.
-    val x: IntVar = model.newIntVar(0L, 10L, "x")
-    val y: IntVar = model.newIntVar(0L, 10L, "y")
-
-    // 3. Linear expressions the painful way. There is NO operator overloading on IntVar;
-    //    3 * x does not compile. You must build a LinearExpr explicitly.
-    val threeXplusTwoY: LinearExpr = LinearExpr.newBuilder()
-        .addTerm(x, 3L)
-        .addTerm(y, 2L)
-        .build()
-    model.addEquality(threeXplusTwoY, 12L)
-
-    val xPlusY: LinearExpr = LinearExpr.newBuilder()
-        .add(x)
-        .add(y)
-        .build()
-    model.addLessOrEqual(xPlusY, 5L)
-
-    // 4. Objective. Again, a LinearExpr — we rebuild it because each call consumes the expression.
-    model.maximize(
-        LinearExpr.newBuilder().add(x).add(y).build()
-    )
-
-    // 5. Solve.
-    val solver = CpSolver()
-    solver.parameters.maxTimeInSeconds = 5.0
-    val status: CpSolverStatus = solver.solve(model)
-
-    // 6. Status handling — an if/else ladder because there's no sealed result type.
-    when (status) {
-        CpSolverStatus.OPTIMAL, CpSolverStatus.FEASIBLE -> {
-            println("status    = $status")
-            println("objective = ${solver.objectiveValue()}")
-            println("x, y      = ${solver.value(x)}, ${solver.value(y)}")
-        }
-        CpSolverStatus.INFEASIBLE -> println("status = INFEASIBLE")
-        CpSolverStatus.MODEL_INVALID -> println("status = MODEL_INVALID: ${model.validate()}")
-        CpSolverStatus.UNKNOWN -> println("status = UNKNOWN (time up)")
-        else -> println("status = $status")
-    }
-}
-```
-
-`src/test/kotlin/MainTest.kt` (minimal Kotest):
-
-```kotlin
-import com.google.ortools.Loader
-import com.google.ortools.sat.CpModel
-import com.google.ortools.sat.CpSolver
-import com.google.ortools.sat.CpSolverStatus
-import com.google.ortools.sat.LinearExpr
-import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.shouldBe
-
-class MainTest : StringSpec({
-    "solves 3x+2y=12, x+y<=5, max x+y → (2,3) obj=5" {
-        Loader.loadNativeLibraries()
-        val model = CpModel()
-        val x = model.newIntVar(0L, 10L, "x")
-        val y = model.newIntVar(0L, 10L, "y")
-        model.addEquality(LinearExpr.newBuilder().addTerm(x, 3L).addTerm(y, 2L).build(), 12L)
-        model.addLessOrEqual(LinearExpr.newBuilder().add(x).add(y).build(), 5L)
-        model.maximize(LinearExpr.newBuilder().add(x).add(y).build())
-
-        val solver = CpSolver()
-        val status = solver.solve(model)
-
-        status shouldBe CpSolverStatus.OPTIMAL
-        solver.value(x) shouldBe 2L
-        solver.value(y) shouldBe 3L
-        solver.objectiveValue() shouldBe 5.0
-    }
-})
-```
-
-Run:
-
-```bash
-cd apps/kt-cp-sat/ch02-hello
-./gradlew run
-# status    = OPTIMAL
-# objective = 5.0
-# x, y      = 2, 3
-
-./gradlew test
-```
-
-**Now feel the pain.** Look at the Python code: 3 lines of model-building. Look at the Kotlin: 10+ lines, every arithmetic expression an explicit `LinearExpr.newBuilder()` dance, every numeric literal a `Long` (forget the `L` suffix and the compiler emits a "no such method" error that takes 20 minutes to debug the first time), every status check a ceremony because there's no sealed result type. The IDE helps — autocomplete works, Javadoc pops up — but *the code is not idiomatic Kotlin*. It reads like Java transcribed with colons.
-
-This is by design, for this chapter only. Next chapter you build `cpsat-kt` and rewrite this in five lines of pleasant DSL.
-
-### Five Kotlin friction points to document in your own words
-
-As the chapter deliverable (`docs/chapters/02-hello.md` short writeup, not this file), list them. Suggestions:
-
-1. **No operator overloading on `IntVar`.** Every `+`, `*`, `==` between variables requires a `LinearExpr` builder.
-2. **Nullable platform types.** `solver.parameters` returns a `SatParameters?` from Kotlin's view — defensible but noisy.
-3. **No sealed `SolveResult`.** Forced if/else on `CpSolverStatus` enum; no `when`-is-exhaustive guarantee tied to success/failure data.
-4. **`Long`-everywhere for bounds.** Kotlin's number-literal coercion doesn't kick in against Java's overloaded `long`; forget `L` and it doesn't compile with a confusing message.
-5. **`Loader.loadNativeLibraries()` is a hidden requirement.** Call it? Fine. Forget it? `UnsatisfiedLinkError` at runtime. Nothing in the type system nudges you.
-
 ## 6. MiniZinc implementation (optional — skip unless curious)
 
 You'll write models like this in MiniZinc in Chapter 7. For the curious:
@@ -398,31 +217,29 @@ solve maximize x + y;
 output ["x = \(x), y = \(y), obj = \(x + y)"];
 ```
 
-The point of this tour: notice that MiniZinc reads like math too, but without Python's install ceremony or Kotlin's API verbosity. We'll meet it properly in Phase 3.
+The point of this tour: notice that MiniZinc reads like math too, but without a solver's install ceremony. We'll meet it properly in Phase 3.
 
 ## 7. Comparison & takeaways
 
-| Aspect | Python | Kotlin (raw Java API) |
-|---|---|---|
-| Lines to model | ~7 | ~15 |
-| Linear expressions | `3*x + 2*y == 12` | `LinearExpr.newBuilder().addTerm(...).addTerm(...).build()` + `addEquality` |
-| Status handling | `if status == OPTIMAL: ...` | `when (status) { CpSolverStatus.OPTIMAL -> ...; else -> ... }` — no sealed result |
-| Setup friction | `uv add ortools` | Gradle + version catalog + `Loader.loadNativeLibraries()` + Long-suffix discipline |
-| Runtime | ~10ms | ~10ms (identical solver underneath) |
-| Iteration speed | edit + run instantly | edit + Gradle incremental compile (seconds) |
-| Compile-time safety | weak; type-stubs help but `x + 1` returns a runtime-typed object | strong; the compiler catches many errors the Python one discovers at runtime |
+| Aspect | Python |
+| --- | --- |
+| Lines to model | ~7 |
+| Linear expressions | `3*x + 2*y == 12` |
+| Status handling | `if status == OPTIMAL: ...` |
+| Setup friction | `uv add ortools` |
+| Runtime | ~10ms |
+| Iteration speed | edit + run instantly |
+| Compile-time safety | weak; type-stubs help but `x + 1` returns a runtime-typed object |
 
-**Key insight.** *Same solver, same proto, same answer — different developer experience. Python feels like algebra; raw Kotlin feels like filing taxes.* The C++ solver core runs for tens of milliseconds in both cases; 99% of the runtime is the search, not the model-building. The gap is entirely about ergonomics, and ergonomics is what Chapter 3 fixes.
-
-**Secondary insight.** The C++ solver doesn't care which language called it. A `CpModel` serialized in Python and deserialized in Kotlin solves identically. Later (Ch 8, Ch 18) you'll exploit this for prototype-in-one, deploy-in-another workflows.
+**Key insight.** *The C++ solver core runs for tens of milliseconds; 99% of the runtime is the search, not the model-building.* Python is just the thin layer that describes the model.
 
 ## 8. Exercises
 
 ### Exercise 2.1 — Tighten the constraint
 
-**Problem.** Change `x + y ≤ 5` to `x + y ≤ 4`. Re-solve in both Python and Kotlin. Report status and objective.
+**Problem.** Change `x + y ≤ 5` to `x + y ≤ 4`. Re-solve in Python. Report status and objective.
 
-**Expected output:** status `OPTIMAL`, objective 4, `(x, y) = (4, 0)`. Confirm both languages agree.
+**Expected output:** status `OPTIMAL`, objective 4, `(x, y) = (4, 0)`. Confirm the solver agrees.
 
 **Acceptance criteria:** both programs print the same assignment; the test suite for each is updated to match.
 
@@ -438,7 +255,7 @@ The point of this tour: notice that MiniZinc reads like math too, but without Py
 
 **Expected output:** both cases give `INFEASIBLE`. Your program should explicitly print that and *not* try to call `solver.value(x)`.
 
-**Acceptance criteria:** programs in both languages distinguish `INFEASIBLE` from `UNKNOWN` in their printed output. Bonus: in the equality case, call `model.validate()` in Kotlin (returns `String?`) and print it — does it detect the infeasibility or just say "valid model"?
+**Acceptance criteria:** programs distinguish `INFEASIBLE` from `UNKNOWN` in their printed output. Bonus: in the equality case, call `model.validate()` (returns a string) and print it — does it detect the infeasibility or just say "valid model"?
 
 <details><summary>Hint</summary>
 
@@ -452,8 +269,7 @@ The point of this tour: notice that MiniZinc reads like math too, but without Py
 
 **Problem.** Remove the objective. Make it a pure CSP: list every `(x, y)` satisfying `3x + 2y = 12` and `x + y ≤ 5` with `x, y ∈ [0, 10]`.
 
-- Python: `solver.parameters.enumerate_all_solutions = True`, use a `CpSolverSolutionCallback` subclass.
-- Kotlin: the same, but via the raw Java `CpSolverSolutionCallback` abstract class.
+Use `solver.parameters.enumerate_all_solutions = True` and a `CpSolverSolutionCallback` subclass.
 
 **Expected output:** two solutions: `(2, 3)` and `(4, 0)`. (Not `(0, 6)` — that violates `x + y ≤ 5`.)
 
@@ -467,7 +283,6 @@ class Printer(cp_model.CpSolverSolutionCallback):
         print(self.value(x), self.value(y))
 ```
 
-In Kotlin, `object : CpSolverSolutionCallback() { override fun onSolutionCallback() { ... } }` and remember that `value(x)` here is a method *on the callback*, not on the solver.
 
 </details>
 
@@ -475,7 +290,7 @@ In Kotlin, `object : CpSolverSolutionCallback() { override fun onSolutionCallbac
 
 **Problem.** Add a third variable `z ∈ [0, 20]` and constrain `z = x * y`. Keep the existing constraints and objective. Re-solve.
 
-Hint: the Python call is `model.add_multiplication_equality(z, [x, y])`. The Kotlin call is `model.addMultiplicationEquality(z, arrayOf(x, y))`. Both constrain `z` to equal the product of the listed variables.
+Hint: the Python call is `model.add_multiplication_equality(z, [x, y])`. It constrains `z` to equal the product of the listed variables.
 
 **Expected output:** status `OPTIMAL`, objective `5`, `(x, y, z) = (2, 3, 6)`.
 
@@ -489,9 +304,9 @@ Hint: the Python call is `model.add_multiplication_equality(z, [x, y])`. The Kot
 
 ### Exercise 2.5 — Time the model
 
-**Problem.** Bump the domain to `[0, 1_000_000]`. Re-solve and measure wall time in both languages.
+**Problem.** Bump the domain to `[0, 1_000_000]`. Re-solve and measure wall time.
 
-**Expected output shape:** print `wall = solver.wall_time` / `solver.wallTime()`. The solver should still finish optimally in well under a second in both languages.
+**Expected output shape:** print `wall = solver.wall_time` / `solver.wallTime()`. The solver should still finish optimally in well under a second.
 
 **Acceptance criteria:** times are within 2x of each other (they ought to be within noise — the solver is the same C++ core; only model-build time differs, and that's microseconds).
 
@@ -501,19 +316,11 @@ Wide domains don't slow CP-SAT much when the constraints are tight — in our mo
 
 </details>
 
-Solutions live in `apps/py-cp-sat/ch02-hello/solutions/` and `apps/kt-cp-sat/ch02-hello/solutions/`. Try each exercise cold before peeking.
+Solutions live in `apps/py-cp-sat/ch02-hello/solutions/`. Try each exercise cold before peeking.
 
 ## 9. Self-check
 
-**Q1.** What does `Loader.loadNativeLibraries()` do, and what happens if you forget it?
-
-<details><summary>Answer</summary>
-
-It extracts the platform-appropriate CP-SAT native library (`libortools.dylib` on macOS, `.so` on Linux, `.dll` on Windows) from the ortools-java jar's classifier dependency and calls `System.load(...)` on it, making the JNI calls available. If you forget it, the first call into any `com.google.ortools.sat.*` class throws `UnsatisfiedLinkError` at runtime — no hint at compile time. In `cpsat-kt`, we'll call it lazily-and-once inside `cpModel { }` so you can't forget.
-
-</details>
-
-**Q2.** What's the difference between `OPTIMAL` and `FEASIBLE`?
+**Q1.** What's the difference between `OPTIMAL` and `FEASIBLE`?
 
 <details><summary>Answer</summary>
 
@@ -521,7 +328,7 @@ It extracts the platform-appropriate CP-SAT native library (`libortools.dylib` o
 
 </details>
 
-**Q3.** Why is CP-SAT integer-only? How do you model a problem with a real-valued parameter?
+**Q2.** Why is CP-SAT integer-only? How do you model a problem with a real-valued parameter?
 
 <details><summary>Answer</summary>
 
@@ -529,15 +336,7 @@ CP-SAT's hybrid engine (CP propagators + SAT clauses + LP relaxations) is fundam
 
 </details>
 
-**Q4.** Name three Kotlin-specific ergonomic misses in the raw OR-Tools Java API.
-
-<details><summary>Answer</summary>
-
-(Any three of:) no operator overloading on `IntVar`/`LinearExpr`; no sealed result type forcing `when` exhaustiveness; nullable platform types from Java (e.g. `parameters`); mandatory `Long` suffixes on numeric literals; the `Loader.loadNativeLibraries()` runtime-only requirement; the explicit `LinearExpr.newBuilder()` dance for every arithmetic expression; `Array<IntVar>` required in many API slots instead of `List<IntVar>`; no coroutine-friendly solve API (blocking). All of these are exactly what `cpsat-kt` fixes in Chapter 3.
-
-</details>
-
-**Q5.** Your program prints `status = MODEL_INVALID`. What's the single most useful next action?
+**Q3.** Your program prints `status = MODEL_INVALID`. What's the single most useful next action?
 
 <details><summary>Answer</summary>
 
@@ -547,13 +346,12 @@ Call `model.validate()` — it returns a non-empty error string describing the s
 
 ## 10. What this unlocks
 
-Feeling the raw-Kotlin pain is the launchpad. Chapter 3 designs and implements `cpsat-kt` — the Kotlin DSL that makes the Kotlin code above collapse to something that reads like the Python, plus a sealed `SolveResult`, plus coroutine-friendly solving.
+Next, Chapter 4 puts the API to work on classic puzzles.
 
 ## 11. Further reading
 
 - Google, [*OR-Tools CP-SAT first example*](https://developers.google.com/optimization/cp/cp_example) — same pattern we built here, on the official site.
-- Google, [*OR-Tools install* (Python)](https://developers.google.com/optimization/install/python), [*Java*](https://developers.google.com/optimization/install/java) — authoritative install instructions, including the native-classifier footnotes.
+- Google, [*OR-Tools install* (Python)](https://developers.google.com/optimization/install/python) — authoritative install instructions, including the native-classifier footnotes.
 - Krupke, [*CP-SAT Primer Part 1*](https://d-krupke.github.io/cpsat-primer/01_installation.html) — the best community primer on CP-SAT; chapter one covers installation and the hello-world in glorious detail.
-- OR-Tools GitHub, [`ortools/sat/samples/`](https://github.com/google/or-tools/tree/stable/ortools/sat/samples) — browse the `*_sat.py` and `*Sat.java` samples (no Kotlin ones; this is why we're building `cpsat-kt`).
+- OR-Tools GitHub, [`ortools/sat/samples/`](https://github.com/google/or-tools/tree/stable/ortools/sat/samples) — browse the `*_sat.py` samples.
 - Perron & Didier, [*The CP-SAT-LP Solver*](https://drops.dagstuhl.de/storage/00lipics/lipics-vol280-cp2023/LIPIcs.CP.2023.3/LIPIcs.CP.2023.3.pdf), CP 2023 — the canonical paper on what's *inside* the solver. Skim §1-3 now; come back for §4-6 after Chapter 6.
-- Kotlin team, [*Type-safe builders*](https://kotlinlang.org/docs/type-safe-builders.html) — reading this before Chapter 3 is a great warm-up; it's exactly the technique we'll use to build our DSL.

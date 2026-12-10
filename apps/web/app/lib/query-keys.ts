@@ -2,7 +2,7 @@ import type { Backend } from "./backend";
 
 /**
  * Centralized query-key factory. Every read is namespaced by backend so
- * switching Python ↔ Kotlin doesn't reuse a stale cache.
+ * changing the backend URL doesn't reuse a stale cache.
  */
 export const queryKeys = {
   health: (backend: Backend, baseUrl: string) =>

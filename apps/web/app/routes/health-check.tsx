@@ -177,7 +177,7 @@ function renderBody({
       error instanceof Error ? error.message : String(error);
     return [
       "// Request failed.",
-      "// If the backend isn't running yet, start the Python or Kotlin server.",
+      "// If the backend isn't running yet, start the Python server.",
       "",
       msg,
     ].join("\n");

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Encode *calendar time*, shifts-per-day, and the **transition rules** between shifts — the beating heart of the Nurse Scheduling Problem. By the end of this chapter you can take a one-nurse, 14-day toy instance, express hard rules like "no morning after night" and "max 5 consecutive working days," and solve it in both Python and Kotlin.
+Encode *calendar time*, shifts-per-day, and the **transition rules** between shifts — the beating heart of the Nurse Scheduling Problem. By the end of this chapter you can take a one-nurse, 14-day toy instance, express hard rules like "no morning after night" and "max 5 consecutive working days," and solve it in Python.
 
 ## Before you start
 
@@ -12,7 +12,7 @@ Encode *calendar time*, shifts-per-day, and the **transition rules** between shi
 - **Required reading:**
   - [`docs/knowledge/nurse-scheduling/overview.md`](../knowledge/nurse-scheduling/overview.md) §3 (Formal model), §4 (Hard constraints H3, H4, H5, H6, H12, H13), §10.4–10.6 (CP-SAT patterns).
   - [`docs/knowledge/cp-sat/overview.md`](../knowledge/cp-sat/overview.md) §4 (Automaton) and §8 (Scheduling primitives).
-- **Environment:** `uv sync` in `apps/py-cp-sat/ch10-shifts/`, Gradle composite build in `apps/kt-cp-sat/ch10-shifts/`. `cpsat-kt` must support `automaton(...)` (added in Chapter 6); if missing, add it before starting.
+- **Environment:** `uv sync` in `apps/py-cp-sat/ch10-shifts/`.
 
 ## Concepts introduced this chapter
 
@@ -105,17 +105,6 @@ Transition triples (from, label, to):
 ```
 
 Any triple not listed is implicitly forbidden. The `AddAutomaton` constraint accepts the sequence if and only if it can walk from start to an accepting state using only listed triples.
-
-### 2.5 Cross-language mapping
-
-| Concept | Python CP-SAT | Kotlin `cpsat-kt` |
-|---|---|---|
-| Bool grid cell | `model.new_bool_var(f"x_{d}_{s}")` | `boolVar("x_${d}_$s")` |
-| Exactly-one | `model.add_exactly_one([x[d,s] for s in S])` | `exactlyOne(S.map { x[d to it] })` |
-| Forbidden pair | `model.add(x[d,s1] + x[d+1,s2] <= 1)` | `constraint { x[d, s1] + x[d+1, s2] le 1 }` |
-| Sliding window | `model.add(sum(...) <= maxConsec)` | `constraint { sum(...) le maxConsec.toLong() }` |
-| Automaton | `model.add_automaton(transition_vars, start, finals, triples)` | `automaton(vars, start, finals, triples)` |
-| Interval | `model.new_optional_interval_var(start, size, end, present, name)` | `interval(name) { start=..; size=..; end=..; presence=present }` |
 
 ## 3. Worked example by hand
 
@@ -313,114 +302,6 @@ if __name__ == "__main__":
     solver = cp_model.CpSolver()
     status = solver.solve(model)
     print(solver.status_name(status))
-```
-
-## 5. Kotlin implementation (via `cpsat-kt`)
-
-Project layout: `apps/kt-cp-sat/ch10-shifts/`, composite-build consuming `libs/cpsat-kt`.
-
-```kotlin
-// apps/kt-cp-sat/ch10-shifts/src/main/kotlin/Shifts.kt
-package ch10
-
-import io.vanja.cpsat.*
-import java.time.DayOfWeek
-import java.time.LocalDate
-
-enum class Shift(val hours: Long) {
-    OFF(0), MORNING(8), EVENING(8), NIGHT(10);
-}
-
-val FORBIDDEN_PAIRS = listOf(
-    Shift.NIGHT to Shift.MORNING,
-    Shift.NIGHT to Shift.EVENING,
-)
-
-data class Instance(
-    val startDate: LocalDate,
-    val horizonDays: Int,
-    val maxConsecWorking: Int = 5,
-    val minWeekendsOff: Int = 2,
-)
-
-fun solve(inst: Instance) {
-    val model = cpModel {
-        val D = 0 until inst.horizonDays
-        val S = Shift.values().toList()
-
-        // x[d, s] = 1 iff working shift s on day d
-        val x = HashMap<Pair<Int, Shift>, BoolVar>()
-        for (d in D) for (s in S) {
-            x[d to s] = boolVar("x_d${d}_s${s.name}")
-        }
-
-        // One label per day
-        for (d in D) {
-            exactlyOne(S.map { x[d to it]!! })
-        }
-
-        // Forbidden transitions
-        for (d in 0 until inst.horizonDays - 1) {
-            for ((s1, s2) in FORBIDDEN_PAIRS) {
-                constraint { x[d to s1]!! + x[(d + 1) to s2]!! le 1 }
-            }
-        }
-
-        // Max consecutive working days
-        val W = inst.maxConsecWorking + 1
-        for (d0 in 0..inst.horizonDays - W) {
-            val working = (d0 until d0 + W).map { d ->
-                // "working" = 1 - x[d, Off]
-                constant(1) - x[d to Shift.OFF]!!
-            }
-            constraint { sum(working) le inst.maxConsecWorking.toLong() }
-        }
-
-        // Complete weekends + min weekends off
-        val saturdays = D.filter {
-            inst.startDate.plusDays(it.toLong()).dayOfWeek == DayOfWeek.SATURDAY
-        }
-        for (sat in saturdays) {
-            val sun = sat + 1
-            if (sun < inst.horizonDays) {
-                constraint { x[sat to Shift.OFF]!! eq x[sun to Shift.OFF]!! }
-            }
-        }
-        constraint {
-            sum(saturdays.map { x[it to Shift.OFF]!! }) ge inst.minWeekendsOff.toLong()
-        }
-    }
-
-    when (val r = model.solveBlocking { logSearchProgress = false }) {
-        is SolveResult.Optimal, is SolveResult.Feasible -> printSchedule(inst, r.values)
-        is SolveResult.Infeasible -> println("No feasible schedule.")
-        is SolveResult.Unknown -> println("Time limit reached.")
-        is SolveResult.ModelInvalid -> error(r.message)
-    }
-}
-
-// omitted: printSchedule helper — iterate days, pick the true shift, print row
-```
-
-Same public contract, same output.
-
-### Automaton in `cpsat-kt`
-
-```kotlin
-// Sketch: a DFA that forbids N→M and caps consecutive work at 5
-val seq = List(inst.horizonDays) { d ->
-    intVar("lab_d$d", Shift.values().map { it.ordinal.toLong() })
-}
-automaton(
-    sequence = seq,
-    startState = 0,
-    finalStates = listOf(0L, 1, 2, 3, 4, 5, 6, 7, 8),
-    transitions = listOf(
-        Triple(0L, Shift.OFF.ordinal.toLong(), 0L),
-        Triple(0L, Shift.MORNING.ordinal.toLong(), 1L),
-        // ... full table, mirroring §2.4
-    )
-)
 ```
 
 ## 6. MiniZinc implementation (skip)

@@ -20,11 +20,11 @@ You already use `AllDifferent`. This chapter tours the rest of CP-SAT's *global 
 - `LexicographicLessEqual` (symmetry breaking)
 - `Reservoir` (sliding supply/demand with bounds)
 
-One tiny runnable example per constraint, Python and Kotlin side by side. By the end, you extend `cpsat-kt` with every one of them — bringing the library to ~80% of CP-SAT's surface — and you know which tool to reach for when.
+One tiny runnable example per constraint, Python. By the end you know which tool to reach for when.
 
 ## 2. Before you start
 
-- Chapters 1–5 complete; `cpsat-kt` v0.1 is wired into `apps/kt-cp-sat/` via composite build.
+- Chapters 1–5 complete.
 - You understand that a *global constraint* is a high-level pattern with a dedicated propagator that is strictly stronger than its obvious decomposition into primitives.
 - You've read [`docs/knowledge/cp-sat/overview.md`](../knowledge/cp-sat/overview.md) sections on global constraints.
 
@@ -66,7 +66,7 @@ You already intuited `AllDifferent`: it's a single constraint with a *filtering 
 
 ## 6. Worked examples
 
-The rest of the chapter is six mini-problems, each a complete Python program and its Kotlin twin. The goal isn't problem-solving — it's getting every constraint into your fingers.
+The rest of the chapter is six mini-problems, each a complete Python program. The goal isn't problem-solving — it's getting every constraint into your fingers.
 
 ### 6.1 `Circuit` — TSP on 8 cities
 
@@ -124,72 +124,6 @@ if __name__ == "__main__":
     solve_tsp()
 ```
 
-**Kotlin (`apps/kotlin/ch06-globals/Tsp.kt`) — requires `circuit` in `cpsat-kt`:**
-
-```kotlin
-import io.vanja.cpsat.*
-
-private val DIST = arrayOf(
-    intArrayOf(  0, 29, 20, 21, 16, 31, 100, 12),
-    intArrayOf( 29,  0, 15, 29, 28, 40,  72, 21),
-    intArrayOf( 20, 15,  0, 15, 14, 25,  81,  9),
-    intArrayOf( 21, 29, 15,  0,  4, 12,  92, 12),
-    intArrayOf( 16, 28, 14,  4,  0, 16,  94,  9),
-    intArrayOf( 31, 40, 25, 12, 16,  0,  95, 24),
-    intArrayOf(100, 72, 81, 92, 94, 95,   0, 90),
-    intArrayOf( 12, 21,  9, 12,  9, 24,  90,  0),
-)
-
-fun main() {
-    val n = DIST.size
-    val arcMap = mutableMapOf<Pair<Int, Int>, BoolVar>()
-
-    val model = cpModel {
-        for (i in 0 until n) for (j in 0 until n) {
-            if (i == j) continue
-            arcMap[i to j] = boolVar("arc_${i}_$j")
-        }
-        circuit(arcMap.map { (ij, b) -> Arc(ij.first, ij.second, b) })
-        minimize {
-            weightedSum(
-                arcMap.values.toList(),
-                arcMap.keys.map { (i, j) -> DIST[i][j].toLong() },
-            )
-        }
-    }
-
-    when (val result = model.solveBlocking { logSearchProgress = true }) {
-        is SolveResult.Optimal, is SolveResult.Feasible -> {
-            val assignment = (result as? SolveResult.Optimal)?.values
-                ?: (result as SolveResult.Feasible).values
-            val tour = mutableListOf(0)
-            var cur = 0
-            while (true) {
-                val next = (0 until n).first { j ->
-                    j != cur && assignment[arcMap[cur to j]!!]
-                }
-                tour += next
-                cur = next
-                if (cur == 0) break
-            }
-            println("tour: $tour")
-        }
-        else -> println("no tour")
-    }
-}
-```
-
-**DSL gap.** `cpsat-kt` v0.1 doesn't have `circuit` yet. Add it:
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-data class Arc(val from: Int, val to: Int, val literal: BoolVar)
-
-fun CpModel.circuit(arcs: Iterable<Arc>) {
-    val builder = javaModel.addCircuit()
-    for (a in arcs) builder.addArc(a.from, a.to, a.literal.toJava())
-}
-```
 
 *Why `Circuit` vs MTZ?* The Miller–Tucker–Zemlin sub-tour elimination uses extra integer variables and O(n²) linear constraints. `Circuit` has a custom graph-based propagator that prunes much earlier. On this 8-city instance both solve in milliseconds, but on 30+ cities you'll feel the difference — MTZ often 10–100× slower.
 
@@ -225,32 +159,6 @@ def solve():
         print(f"nurse={solver.Value(nurse)} ward={solver.Value(ward)} skill={solver.Value(skill)}")
 ```
 
-**Kotlin — after adding `table` to `cpsat-kt`:**
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.table(vars: List<IntVar>, tuples: List<LongArray>) {
-    javaModel.addAllowedAssignments(vars.map { it.toJava() }.toTypedArray())
-        .apply { tuples.forEach { addTuple(it) } }
-}
-```
-
-```kotlin
-val allowed = listOf(
-    longArrayOf(0, 0, 1), longArrayOf(0, 1, 1), longArrayOf(0, 2, 2),
-    longArrayOf(1, 1, 1), longArrayOf(1, 2, 1), longArrayOf(1, 3, 3),
-    longArrayOf(2, 0, 2), longArrayOf(2, 2, 3), longArrayOf(2, 4, 2),
-)
-
-val result = cpModel {
-    val nurse = intVar("nurse", 0..7)
-    val ward = intVar("ward", 0..4)
-    val skill = intVar("skill", 1..3)
-    table(listOf(nurse, ward, skill), allowed)
-    maximize { skill }
-}.solve()
-```
-
 Use `Table` when the allowed relation is too complex to express cleanly as a set of linear/boolean constraints, but small enough to enumerate. It's fast on tens of thousands of tuples with well-chosen variable ordering. Beyond that, you're better off with logical or channeling constraints.
 
 ### 6.3 `Element` — variable index into a cost array
@@ -273,25 +181,6 @@ model.Minimize(cost)
 solver = cp_model.CpSolver()
 solver.Solve(model)
 print(f"idx={solver.Value(idx)}, cost={solver.Value(cost)}")
-```
-
-**Kotlin — after adding `element` to `cpsat-kt`:**
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.element(index: IntVar, values: LongArray, target: IntVar) {
-    javaModel.addElement(index.toJava(), values, target.toJava())
-}
-```
-
-```kotlin
-val costs = longArrayOf(7, 3, 12, 1, 8, 5, 9)
-cpModel {
-    val idx = intVar("idx", costs.indices)
-    val cost = intVar("cost", 0L..costs.max())
-    element(idx, costs, cost)
-    minimize { cost }
-}.solve()
 ```
 
 `Element` becomes essential when the array is itself variable — `AddElement(idx, arrayOfIntVars, target)`. That generalization can't be modeled with a simple expression; you need the constraint.
@@ -342,47 +231,6 @@ solver.Solve(model)
 print([solver.Value(v) for v in schedule])
 ```
 
-**Kotlin — after adding `automaton` to `cpsat-kt`:**
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-data class Transition(val from: Long, val label: Long, val to: Long)
-
-fun CpModel.automaton(
-    vars: List<IntVar>,
-    startState: Long,
-    finalStates: LongArray,
-    transitions: List<Transition>,
-) {
-    val c = javaModel.addAutomaton(
-        vars.map { it.toJava() }.toTypedArray(),
-        startState,
-        finalStates,
-    )
-    for (t in transitions) c.addTransition(t.from, t.to, t.label)
-}
-```
-
-```kotlin
-cpModel {
-    val days = 14
-    val D = 0L; val E = 1L; val N = 2L; val O = 3L
-    val sched = List(days) { d -> intVar("day_$d", 0..3) }
-
-    val transitions = buildList {
-        for (state in 0L..3L) {
-            for (label in listOf(D, E, O)) add(Transition(state, label, 0))
-        }
-        add(Transition(0, N, 1))
-        add(Transition(1, N, 2))
-        add(Transition(2, N, 3))
-        // no transition from 3 on N -> reject
-    }
-    automaton(sched, startState = 0, finalStates = longArrayOf(0, 1, 2, 3),
-              transitions = transitions)
-}.solve()
-```
-
 *Why this matters for NSP.* Sliding-window rules like "at most 3 of every 4 days working" or "between nights and morning at least 11 hours rest" encode beautifully as automata. Chapter 10 comes back to this.
 
 ### 6.5 `Inverse` — tasks ↔ nurses bijection
@@ -398,17 +246,6 @@ task_of_nurse = [model.NewIntVar(0, N - 1, f"task_of_{n}") for n in range(N)]
 model.AddInverse(nurse_of_task, task_of_nurse)
 ```
 
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.inverse(f: List<IntVar>, g: List<IntVar>) {
-    require(f.size == g.size) { "inverse: arrays must have same length" }
-    javaModel.addInverse(
-        f.map { it.toJava() }.toTypedArray(),
-        g.map { it.toJava() }.toTypedArray(),
-    )
-}
-```
-
 ### 6.6 `LexicographicLessEqual` — symmetry breaking
 
 Five identical nurses on the same schedule are interchangeable — every feasible solution has `5! = 120` trivially-symmetric twins. To collapse the symmetry, force their schedule arrays into lexicographic order.
@@ -416,17 +253,6 @@ Five identical nurses on the same schedule are interchangeable — every feasibl
 ```python
 for n in range(N - 1):
     model.AddLexicographicLessEqual(schedule[n], schedule[n + 1])
-```
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.lexLeq(a: List<IntVar>, b: List<IntVar>) {
-    require(a.size == b.size) { "lexLeq: arrays must have same length" }
-    javaModel.addLexicographicLessEqual(
-        a.map { it.toJava() }.toTypedArray(),
-        b.map { it.toJava() }.toTypedArray(),
-    )
-}
 ```
 
 *Why it matters.* Without lex ordering the solver explores all 120 permutations as distinct search tree nodes. With lex ordering it explores one. For larger groups (say 20 interchangeable nurses) the speedup is exponential.
@@ -450,100 +276,22 @@ active = [model.NewConstant(1) for _ in events]
 model.AddReservoirConstraint(times, deltas, active, min_level=0, max_level=10)
 ```
 
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.reservoir(
-    times: List<IntVar>,
-    deltas: LongArray,
-    actives: List<BoolVar>,
-    minLevel: Long,
-    maxLevel: Long,
-) {
-    val c = javaModel.addReservoirConstraint(minLevel, maxLevel)
-    require(times.size == deltas.size && times.size == actives.size)
-    times.forEachIndexed { i, t ->
-        c.addEvent(t.toJava(), deltas[i], actives[i].toJava())
-    }
-}
-```
-
 `Reservoir` is useful for time-indexed resources: battery charge, cache occupancy, skill-accreditation quotas over a horizon, weekend-off allowances. In NSP it helps model "accumulated fatigue" with a recharge during off-days.
-
-## 7. Extending `cpsat-kt`
-
-After this chapter, your `Constraints.kt` looks like:
-
-```kotlin
-package io.vanja.cpsat
-
-// ---- from previous chapters ----
-fun CpModel.allDifferent(vars: Iterable<IntVar>) { /* ... */ }
-fun CpModel.allDifferent(exprs: Iterable<LinearExpr>) { /* ... */ }  // ch 4
-fun CpModel.exactlyOne(bools: Iterable<BoolVar>) { /* ... */ }
-fun CpModel.atMostOne(bools: Iterable<BoolVar>) { /* ... */ }
-fun CpModel.atLeastOne(bools: Iterable<BoolVar>) { /* ... */ }
-
-// ---- new in ch 6 ----
-data class Arc(val from: Int, val to: Int, val literal: BoolVar)
-fun CpModel.circuit(arcs: Iterable<Arc>) { /* ... */ }
-
-fun CpModel.table(vars: List<IntVar>, tuples: List<LongArray>) { /* ... */ }
-
-fun CpModel.element(index: IntVar, values: LongArray, target: IntVar) { /* ... */ }
-fun CpModel.element(index: IntVar, values: List<IntVar>, target: IntVar) {
-    javaModel.addElement(
-        index.toJava(),
-        values.map { it.toJava() }.toTypedArray(),
-        target.toJava(),
-    )
-}
-
-data class Transition(val from: Long, val label: Long, val to: Long)
-fun CpModel.automaton(
-    vars: List<IntVar>,
-    startState: Long,
-    finalStates: LongArray,
-    transitions: List<Transition>,
-) { /* ... */ }
-
-fun CpModel.inverse(f: List<IntVar>, g: List<IntVar>) { /* ... */ }
-
-fun CpModel.lexLeq(a: List<IntVar>, b: List<IntVar>) { /* ... */ }
-
-fun CpModel.reservoir(
-    times: List<IntVar>,
-    deltas: LongArray,
-    actives: List<BoolVar>,
-    minLevel: Long,
-    maxLevel: Long,
-) { /* ... */ }
-```
-
-And matching unit tests in `libs/cpsat-kt/src/test/kotlin/io/vanja/cpsat/ConstraintsSpec.kt` plus a parity test per global (run the same model via raw Java API and via the DSL; assert identical `SolveResult`). That's ~7 new specs added.
-
-**TDD loop:**
-
-1. Write a failing test for the new constraint (parity + one unit test for happy path).
-2. Implement the DSL extension in `Constraints.kt`.
-3. Green.
-4. Commit with message `cpsat-kt: add circuit/table/element/automaton/inverse/lex/reservoir`.
-5. Move to next.
 
 ## 8. Comparison & takeaways
 
-| Aspect | Python | Kotlin via `cpsat-kt` |
-|---|---|---|
-| `Circuit` | `model.AddCircuit([(i,j,arc),...])` | `circuit(arcs)` with `Arc(i, j, bool)` |
-| `Table` | `model.AddAllowedAssignments(vars, tuples)` | `table(vars, tuples)` |
-| `Element` | `model.AddElement(idx, values, target)` | `element(idx, values, target)` |
-| `Automaton` | `model.AddAutomaton(vars, q0, F, transitions)` | `automaton(...)` with `Transition` data class |
-| `Inverse` | `model.AddInverse(f, g)` | `inverse(f, g)` |
-| `LexLeq` | `model.AddLexicographicLessEqual(a, b)` | `lexLeq(a, b)` |
-| `Reservoir` | `model.AddReservoirConstraint(times, deltas, actives, lo, hi)` | `reservoir(times, deltas, actives, lo, hi)` |
+| Aspect | Python |
+| --- | --- |
+| `Circuit` | `model.AddCircuit([(i,j,arc),...])` |
+| `Table` | `model.AddAllowedAssignments(vars, tuples)` |
+| `Element` | `model.AddElement(idx, values, target)` |
+| `Automaton` | `model.AddAutomaton(vars, q0, F, transitions)` |
+| `Inverse` | `model.AddInverse(f, g)` |
+| `LexLeq` | `model.AddLexicographicLessEqual(a, b)` |
+| `Reservoir` | `model.AddReservoirConstraint(times, deltas, actives, lo, hi)` |
 
 **Key insight.** *A global constraint is always at least as tight as its decomposition, and usually much tighter.* If you find yourself writing a manual decomposition of a pattern that has a global (e.g. "at most 3 consecutive Ns" via pairwise booleans), stop and use the global. The solver will thank you with orders of magnitude less search.
 
-**Secondary insight.** *Adding a constraint to `cpsat-kt` is cheap — ten minutes per global if you follow the TDD recipe.* Don't hand-roll ad-hoc wrappers in chapter apps; invest the minute to add it to the library with a test. That's the whole point of the composite build.
 
 **Tertiary insight.** *`Automaton` is the most under-appreciated global in CP.* Most scheduling rules — "max N in a row", "pattern A must precede B", forbidden subsequences — are automata. Thinking in automata unlocks cleaner models.
 
@@ -605,7 +353,7 @@ for i, d in enumerate(weekend_days):
 
 **Expected output:** minimum possible target, subject to all cost variables summing to 200 and the chosen index producing `target`.
 
-**Acceptance criteria:** both languages agree on the answer.
+**Acceptance criteria:** the answer is correct.
 
 ### Exercise 6.5 — Lex breaks symmetry: proof via count
 
@@ -665,7 +413,7 @@ When the allowed relation is (a) irregular enough that linear/boolean constraint
 
 <details><summary>Answer</summary>
 
-In Python, `values[idx]` with `idx` being a Python int would just look up the value — but `idx` is an `IntVar`, so the `[]` operator doesn't know what to do. You need `AddElement` (or its DSL equivalent) to say "`target` equals whichever cell `idx` picks". This is the whole reason `Element` exists as a global: variable-index array lookup isn't expressible as a single linear expression.
+In Python, `values[idx]` with `idx` being a Python int would just look up the value — but `idx` is an `IntVar`, so the `[]` operator doesn't know what to do. You need `AddElement` to say "`target` equals whichever cell `idx` picks". This is the whole reason `Element` exists as a global: variable-index array lookup isn't expressible as a single linear expression.
 
 </details>
 
@@ -679,7 +427,7 @@ By a factor of `20!` (about `2.4 × 10^18`) in the worst case — every feasible
 
 ## 11. What this unlocks
 
-You now have `cpsat-kt` at ~80% feature parity with CP-SAT — enough to express any constraint the NSP will need. The only missing pieces are scheduling primitives (`IntervalVar`, `NoOverlap`, `Cumulative`) which arrive in Chapter 9.
+You now know enough globals to express any constraint the NSP will need. The only missing pieces are scheduling primitives (`IntervalVar`, `NoOverlap`, `Cumulative`) which arrive in Chapter 9.
 
 Next up, Chapter 7 takes a detour into **MiniZinc** — the solver-agnostic modeling language. You'll re-solve N-Queens, knapsack, and SEND+MORE declaratively and compare against CP-SAT on two different backends.
 

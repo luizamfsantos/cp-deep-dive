@@ -123,9 +123,8 @@ function Hero() {
       </h1>
       <p className="max-w-2xl text-base text-muted-foreground md:text-lg">
         Upload a Nurse Scheduling Problem instance, configure the solver, and
-        watch a CP-SAT search live-stream the best schedule it can find. Pick
-        between Python (FastAPI) and Kotlin (Ktor 3) backends with the toggle
-        in the header — same contract, same output.
+        watch a CP-SAT search live-stream the best schedule it can find. Solved
+        by a Python (FastAPI) backend over a documented OpenAPI contract.
       </p>
     </section>
   );
@@ -183,8 +182,8 @@ function FeatureCards() {
     },
     {
       icon: ActivityIcon,
-      title: "Two backends, one UI",
-      body: "Switch Python ↔ Kotlin at any time — both implement the same OpenAPI contract byte-for-byte.",
+      title: "One contract, one UI",
+      body: "The frontend talks to the FastAPI backend through a documented OpenAPI contract.",
     },
     {
       icon: KeyboardIcon,

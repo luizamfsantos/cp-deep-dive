@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
  * Smoke test — asserts the shell boots, the major navigation targets resolve
  * without crashes, and the upload widget is present on the home page.
  *
- * This test deliberately does NOT call either backend: it exercises only the
+ * This test deliberately does NOT call the backend: it exercises only the
  * frontend routes that work offline.
  */
 
@@ -41,16 +41,6 @@ test.describe("NSP frontend smoke", () => {
     await expect(
       page.getByRole("dialog"),
     ).toBeVisible();
-  });
-
-  test("switches backend via BackendSwitch", async ({ page }) => {
-    await page.goto("/about");
-    const kotlinRadio = page.getByRole("radio", { name: /Kotlin/i }).first();
-    await kotlinRadio.click();
-    await expect(kotlinRadio).toBeChecked();
-    // Persisted across reload
-    await page.reload();
-    await expect(page.getByRole("radio", { name: /Kotlin/i }).first()).toBeChecked();
   });
 
   test("theme toggle flips between light and dark", async ({ page }) => {

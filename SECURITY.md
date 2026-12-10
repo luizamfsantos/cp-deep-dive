@@ -6,9 +6,8 @@
 
 | Artifact | Location | Supported versions |
 |---|---|---|
-| `cpsat-kt` Kotlin DSL | `libs/cpsat-kt/` | latest `main` |
-| `nsp-app` backends + web | `apps/py-api`, `apps/kt-api`, `apps/web` | latest `main` |
-| Chapter example code | `apps/py-cp-sat/`, `apps/kt-cp-sat/` | latest `main` |
+| `nsp-app` backend + web | `apps/py-api`, `apps/web` | latest `main` |
+| Chapter example code | `apps/py-cp-sat/` | latest `main` |
 
 Released artifacts are not yet published. When they are, this table will list
 supported minor versions.
@@ -39,8 +38,7 @@ We aim to:
 
 In scope for this policy:
 
-- Logic bugs in `cpsat-kt` that could be exploited by a malicious solver input
-- Vulnerabilities in the NSP app backends (`py-api`, `kt-api`) that affect
+- Vulnerabilities in the NSP app backend (`py-api`) that affect
   anyone running the default development configuration (authentication,
   injection, denial-of-service, data exposure)
 - Vulnerabilities in the web frontend (XSS, CSRF, secret leakage) when served

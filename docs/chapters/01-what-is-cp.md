@@ -137,11 +137,7 @@ You just ran the CP algorithm by hand. A real solver does the same thing, millio
 
 ## 4. Python implementation
 
-No code this chapter. You haven't installed a solver yet — that's Chapter 2. The goal here is vocabulary and intuition; running CP-SAT prematurely only confuses "what is propagation" with "what does `model.add` do." Next chapter you'll run real models in both languages.
-
-## 5. Kotlin implementation
-
-Same — no code yet. Chapter 2 is where both languages come to life.
+No code this chapter. You haven't installed a solver yet — that's Chapter 2. The goal here is vocabulary and intuition; running CP-SAT prematurely only confuses "what is propagation" with "what does `model.add` do." Next chapter you'll run real models.
 
 ## 6. MiniZinc implementation (optional curiosity)
 
@@ -283,7 +279,7 @@ Brute force visits `4^(30·28) ≈ 10^506` assignments — astronomically more t
 
 ## 10. What this unlocks
 
-With vocabulary and intuition locked in, Chapter 2 is where you build and run your first real CP-SAT model in both Python and Kotlin.
+With vocabulary and intuition locked in, Chapter 2 is where you build and run your first real CP-SAT model in Python.
 
 ## 11. Further reading
 

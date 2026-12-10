@@ -21,14 +21,13 @@ You'll:
 
 1. Model and solve the classic **Job-Shop Scheduling Problem (JSSP)** from the OR-Tools documentation.
 2. Extend to a cumulative variant where machines have capacity > 1.
-3. Produce a **Gantt chart** visualization (matplotlib in Python, simple SVG in Kotlin).
-4. Extend `cpsat-kt` with the interval DSL — `interval { start; size; end }`, `noOverlap`, `cumulative`.
+3. Produce a **Gantt chart** visualization (matplotlib).
 
-By the end, `cpsat-kt` is feature-complete for NSP. You're ready for Phase 5.
+By the end you have every CP-SAT primitive the NSP needs. You're ready for Phase 5.
 
 ## 2. Before you start
 
-- Chapters 1–8 complete. `cpsat-kt` has all globals from Ch 6 and parity-tested `.mzn → Python → Kotlin` from Ch 8.
+- Chapters 1–8 complete. You have the globals from Ch 6 and the parity-tested `.mzn → Python` workflow from Ch 8.
 - Read [`docs/knowledge/cp-sat/overview.md`](../knowledge/cp-sat/overview.md) scheduling section (IntervalVar, NoOverlap, Cumulative semantics).
 
 ## 3. Concepts introduced
@@ -191,158 +190,6 @@ if __name__ == "__main__":
 
 Expected: `makespan = 11` for this instance. The Gantt chart shows three horizontal rows (one per machine), each with colored bars for each task.
 
-### 6.2 Kotlin (`apps/kotlin/ch09-jobshop/src/main/kotlin/JobShop.kt`)
-
-First, extend `cpsat-kt` with the interval DSL. This is the big Ch 9 library add.
-
-**`libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Intervals.kt`:**
-
-```kotlin
-package io.vanja.cpsat
-
-import com.google.ortools.sat.IntervalVar as JavaInterval
-
-class IntervalVar internal constructor(internal val javaVar: JavaInterval) {
-    fun toJava(): JavaInterval = javaVar
-    val startExpr: LinearExpr get() = LinearExpr.ofJava(javaVar.startExpr)
-    val endExpr: LinearExpr get() = LinearExpr.ofJava(javaVar.endExpr)
-    val sizeExpr: LinearExpr get() = LinearExpr.ofJava(javaVar.sizeExpr)
-}
-
-class IntervalBuilder internal constructor(private val model: CpModel, private val name: String) {
-    var start: IntVar? = null
-    var size: Long? = null
-    var sizeVar: IntVar? = null
-    var end: IntVar? = null
-    var isPresent: BoolVar? = null   // null → mandatory
-
-    internal fun build(): IntervalVar {
-        val s = start ?: error("interval $name: start is required")
-        val e = end ?: error("interval $name: end is required")
-        val sz = size
-        val szVar = sizeVar
-        val java = when {
-            szVar != null && isPresent != null ->
-                model.javaModel.newOptionalIntervalVar(s.toJava(), szVar.toJava(), e.toJava(), isPresent!!.toJava(), name)
-            szVar != null ->
-                model.javaModel.newIntervalVar(s.toJava(), szVar.toJava(), e.toJava(), name)
-            sz != null && isPresent != null ->
-                model.javaModel.newOptionalFixedSizeIntervalVar(s.toJava(), sz, isPresent!!.toJava(), name)
-            sz != null ->
-                model.javaModel.newFixedSizeIntervalVar(s.toJava(), sz, name)
-            else -> error("interval $name: either size (Long) or sizeVar (IntVar) must be set")
-        }
-        return IntervalVar(java)
-    }
-}
-
-fun CpModel.interval(name: String, block: IntervalBuilder.() -> Unit): IntervalVar {
-    val builder = IntervalBuilder(this, name)
-    builder.block()
-    return builder.build()
-}
-```
-
-**`libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt` additions:**
-
-```kotlin
-fun CpModel.noOverlap(intervals: Iterable<IntervalVar>) {
-    javaModel.addNoOverlap(intervals.map { it.toJava() }.toTypedArray())
-}
-
-fun CpModel.cumulative(
-    intervals: Iterable<IntervalVar>,
-    demands: LongArray,
-    capacity: Long,
-) {
-    val intervalArr = intervals.toList()
-    require(intervalArr.size == demands.size) {
-        "cumulative: intervals and demands must have same size"
-    }
-    val c = javaModel.addCumulative(capacity)
-    intervalArr.forEachIndexed { i, iv ->
-        c.addDemand(iv.toJava(), demands[i])
-    }
-}
-```
-
-Now the Kotlin job-shop:
-
-```kotlin
-import io.vanja.cpsat.*
-
-private val JOBS: List<List<Pair<Int, Long>>> = listOf(
-    listOf(0 to 3L, 1 to 2L, 2 to 2L),
-    listOf(0 to 2L, 2 to 1L, 1 to 4L),
-    listOf(1 to 4L, 2 to 3L),
-)
-private const val MACHINES = 3
-
-fun main() {
-    val horizon = JOBS.sumOf { job -> job.sumOf { (_, d) -> d } }
-
-    val result = cpModel {
-        val intervalsPerMachine = Array(MACHINES) { mutableListOf<IntervalVar>() }
-        // task vars indexed by (job, taskIdx)
-        val taskStart = Array(JOBS.size) { j -> arrayOfNulls<IntVar>(JOBS[j].size) }
-        val taskEnd = Array(JOBS.size) { j -> arrayOfNulls<IntVar>(JOBS[j].size) }
-
-        for ((j, job) in JOBS.withIndex()) {
-            for ((t, pair) in job.withIndex()) {
-                val (machine, dur) = pair
-                val s = intVar("s_${j}_$t", 0..horizon)
-                val e = intVar("e_${j}_$t", 0..horizon)
-                val iv = interval("iv_${j}_$t") {
-                    start = s
-                    size = dur
-                    end = e
-                }
-                taskStart[j][t] = s
-                taskEnd[j][t] = e
-                intervalsPerMachine[machine].add(iv)
-            }
-
-            // Precedence within job
-            for (t in 0 until job.size - 1) {
-                constraint { taskStart[j][t + 1]!! ge taskEnd[j][t]!! }
-            }
-        }
-
-        // NoOverlap per machine
-        for (m in 0 until MACHINES) {
-            noOverlap(intervalsPerMachine[m])
-        }
-
-        // Makespan
-        val makespan = intVar("makespan", 0..horizon)
-        for (j in JOBS.indices) {
-            val lastEnd = taskEnd[j][JOBS[j].size - 1]!!
-            constraint { makespan ge lastEnd }
-        }
-        minimize { makespan }
-    }.solveBlocking { numSearchWorkers = 8 }
-
-    when (result) {
-        is SolveResult.Optimal -> println("makespan = ${result.objective}")
-        is SolveResult.Feasible -> println("feasible but not proven optimal; obj=${result.objective}")
-        else -> println("no solution: $result")
-    }
-}
-```
-
-*Note.* `cpsat-kt` v0.1 didn't expose `makespan = max(...)` directly. Instead of `AddMaxEquality`, we used the equivalent formulation `makespan >= lastEnd_j` for all j, combined with `minimize`: the solver drives makespan down until it equals the max. These are mathematically equivalent when you're minimizing makespan.
-
-If you want explicit `max`, add this helper to `cpsat-kt`:
-
-```kotlin
-// libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.maxOf(target: IntVar, exprs: Iterable<IntVar>) {
-    javaModel.addMaxEquality(target.toJava(), exprs.map { it.toJava() }.toTypedArray())
-}
-```
-
-Then: `maxOf(makespan, (0 until JOBS.size).map { j -> taskEnd[j][JOBS[j].size - 1]!! })`.
-
 ### 6.3 Cumulative variant: machines with parallelism
 
 Imagine machine 0 can handle **two** tasks in parallel (capacity = 2); machines 1, 2 are single-capacity. Same jobs, same durations; only the resource semantics change.
@@ -359,53 +206,7 @@ model.AddNoOverlap(intervals_per_machine[1])
 model.AddNoOverlap(intervals_per_machine[2])
 ```
 
-**Kotlin:**
-
-```kotlin
-cumulative(intervalsPerMachine[0],
-           demands = LongArray(intervalsPerMachine[0].size) { 1 },
-           capacity = 2)
-noOverlap(intervalsPerMachine[1])
-noOverlap(intervalsPerMachine[2])
-```
-
 Makespan drops (machine 0 can pipeline). For this tiny instance it drops by ~1-2 units; in production JSSP it can be dramatic.
-
-### 6.4 Gantt visualization — Kotlin SVG
-
-A no-dependency SVG writer for the schedule:
-
-```kotlin
-fun writeGantt(schedule: List<Task>, path: String) {
-    // Task: (job, taskIdx, machine, start, end)
-    val cellHeight = 40
-    val scale = 30
-    val height = MACHINES * cellHeight + 40
-    val width = schedule.maxOf { it.end * scale + 60 }.toInt()
-    val palette = listOf("#4c72b0", "#dd8452", "#55a467", "#c44e52", "#8172b2")
-
-    val svg = buildString {
-        append("""<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height">""")
-        for (m in 0 until MACHINES) {
-            val y = m * cellHeight + 20
-            append("""<text x="5" y="${y + cellHeight / 2}" font-size="14">M$m</text>""")
-        }
-        for (task in schedule) {
-            val x = task.start * scale + 30
-            val w = (task.end - task.start) * scale
-            val y = task.machine * cellHeight + 25
-            val fill = palette[task.job % palette.size]
-            append("""<rect x="$x" y="$y" width="$w" height="${cellHeight - 10}" fill="$fill" stroke="black"/>""")
-            append("""<text x="${x + w / 2}" y="${y + cellHeight / 2}" text-anchor="middle" font-size="12" fill="white">J${task.job}T${task.taskIdx}</text>""")
-        }
-        append("</svg>")
-    }
-    java.io.File(path).writeText(svg)
-    println("wrote $path")
-}
-```
-
-Opens in any browser. Not pretty, but dependency-free and reproducible in any Kotlin project.
 
 ## 7. MiniZinc version (`apps/mzn/ch09-jobshop/jobshop.mzn`)
 
@@ -476,18 +277,18 @@ Chuffed is often a strong performer on JSSP — try both and compare.
 
 ## 8. Comparison & takeaways
 
-| Aspect | Python CP-SAT | Kotlin `cpsat-kt` | MiniZinc |
-|---|---|---|---|
-| Interval creation | `NewIntervalVar(s, d, e, name)` | `interval(name){ start; size; end }` | implicit via `start + duration = end` |
-| Optional intervals | `NewOptionalIntervalVar(...)` | `interval{ start; size; end; isPresent = ... }` | `exists` and `forall ... where present` patterns |
-| NoOverlap | `AddNoOverlap([intervals])` | `noOverlap(intervals)` | `disjunctive(starts, durations)` |
-| Cumulative | `AddCumulative([iv], [demand], cap)` | `cumulative(intervals, demands, capacity)` | `cumulative(starts, durations, resources, cap)` |
-| Makespan | `AddMaxEquality(mk, [ends])` then minimize | `maxOf(mk, ends)` + `minimize{ mk }` | `makespan >= endv[j, last]; solve minimize makespan` |
-| Gantt plot | matplotlib `barh` | handwritten SVG | none built-in (use MiniZincIDE's viewer or export) |
+| Aspect | Python CP-SAT | MiniZinc |
+| --- | --- | --- |
+| Interval creation | `NewIntervalVar(s, d, e, name)` | implicit via `start + duration = end` |
+| Optional intervals | `NewOptionalIntervalVar(...)` | `exists` and `forall ... where present` patterns |
+| NoOverlap | `AddNoOverlap([intervals])` | `disjunctive(starts, durations)` |
+| Cumulative | `AddCumulative([iv], [demand], cap)` | `cumulative(starts, durations, resources, cap)` |
+| Makespan | `AddMaxEquality(mk, [ends])` then minimize | `makespan >= endv[j, last]; solve minimize makespan` |
+| Gantt plot | matplotlib `barh` | none built-in (use MiniZincIDE's viewer or export) |
 
 **Key insight.** *NoOverlap is to Cumulative what AllDifferent is to pairwise !=.* Both pairs describe the same idea (single-resource; different-values), but the dedicated propagator in the first version is orders of magnitude stronger. Always prefer `NoOverlap` on capacity=1 resources.
 
-**Secondary insight.** *Makespan minimization finds one optimum with many equivalent schedules.* Your Python and Kotlin runs may produce different schedules with the same `makespan = 11`. That's correct — just wire a secondary lexicographic criterion (e.g. sum of start times) if you need stability.
+**Secondary insight.** *Makespan minimization finds one optimum with many equivalent schedules.* Your Python runs may produce different schedules with the same `makespan = 11`. That's correct — just wire a secondary lexicographic criterion (e.g. sum of start times) if you need stability.
 
 **Tertiary insight.** *Intervals are the atomic object scheduling propagators reason about.* Don't try to fake them with three IntVars + manual precedence. The propagator needs the "this is an interval" type tag to know which specialized reasoning to run.
 
@@ -499,7 +300,7 @@ Chuffed is often a strong performer on JSSP — try both and compare.
 
 **Expected output:** makespan increases (more work; bottleneck shifts).
 
-**Acceptance criteria:** Python and Kotlin agree on the new makespan.
+**Acceptance criteria:** the new makespan is correct.
 
 ### Exercise 9.2 — Critical path extraction
 
@@ -517,7 +318,7 @@ Iterate over tasks with zero slack: `slack(task) = latest_start(task) - earliest
 
 ### Exercise 9.3 — Cumulative with variable demand
 
-**Problem.** Modify the Python and Kotlin JSSP so each task consumes a random demand in `{1, 2, 3}` on machine 0 (capacity = 5). Demand is fixed per task (not a decision variable). Keep machines 1, 2 as single-capacity. Compare makespan to the uniform-demand-1 version.
+**Problem.** Modify the Python JSSP so each task consumes a random demand in `{1, 2, 3}` on machine 0 (capacity = 5). Demand is fixed per task (not a decision variable). Keep machines 1, 2 as single-capacity. Compare makespan to the uniform-demand-1 version.
 
 **Expected output:** makespan changes (usually up — higher demands queue more).
 
@@ -548,7 +349,7 @@ Precedence uses the shared `s` and `e`. Exactly one presence literal will be tru
 
 ### Exercise 9.5 — Parity test against MiniZinc
 
-**Problem.** Wire the MiniZinc `.mzn` from §7 into a pytest that runs all three implementations (Python, Kotlin, MiniZinc CP-SAT) on the classic 3-job instance and asserts makespan parity.
+**Problem.** Wire the MiniZinc `.mzn` from §7 into a pytest that runs both implementations (Python and MiniZinc CP-SAT) on the classic 3-job instance and asserts makespan parity.
 
 **Acceptance criteria:** test passes with makespan = 11; fails if you break any implementation.
 
@@ -596,17 +397,9 @@ You forgot a precedence constraint, or your horizon is too small for the total w
 
 </details>
 
-**Q6.** In `cpsat-kt`, how does the DSL distinguish between a fixed-size interval and a variable-size interval?
-
-<details><summary>Answer</summary>
-
-The builder has `size: Long?` (fixed, constant) and `sizeVar: IntVar?` (variable). You set one or the other — setting both is an error. The builder picks `newFixedSizeIntervalVar` vs `newIntervalVar` accordingly. For optional intervals, setting `isPresent = boolVar("p")` switches to the `newOptional*` counterparts. The builder's internal `build()` picks the right Java factory based on which fields are set.
-
-</details>
-
 ## 11. What this unlocks
 
-`cpsat-kt` is now feature-complete for the NSP. Intervals, global constraints, objectives, streaming, parameters — all wired. Phase 5 builds the full NSP on top.
+You now have intervals, global constraints, objectives, and parameters in hand. Phase 5 builds the full NSP on top.
 
 Chapter 10 shifts to **calendar time and shift transitions** — the specifically NSP-flavored modeling. You'll encode 14-day schedules with 3 shifts/day, minimum rest between shifts, maximum consecutive days worked — the exact rules real hospitals enforce. Much of what you learned about `Automaton` in Ch 6 pays off there.
 

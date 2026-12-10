@@ -12,7 +12,7 @@ Assemble a **full nurse-rostering model** for a 5-nurse × 14-day × 3-shift toy
 - **Required reading:**
   - [`docs/knowledge/nurse-scheduling/overview.md`](../knowledge/nurse-scheduling/overview.md) §3 (formal model), §4 (hard-constraint taxonomy H1–H13), §10 (CP-SAT patterns), §11 (worked toy example).
   - [`docs/knowledge/cp-sat/overview.md`](../knowledge/cp-sat/overview.md) §4 (constraint catalogue) and §10 (best practices — keep bounds tight, globals > decompositions).
-- **Environment:** Python project at `apps/py-cp-sat/ch11-nsp-v1/`, Kotlin project at `apps/kt-cp-sat/ch11-nsp-v1/`, shared schemas in `apps/shared/schemas/`.
+- **Environment:** Python project at `apps/py-cp-sat/ch11-nsp-v1/`, shared schemas in `apps/shared/schemas/`.
 
 ## Concepts introduced this chapter
 
@@ -93,16 +93,6 @@ works[n, d]   ∈ {0, 1}   := ∑_s x[n, d, s]       (1 iff nurse works any shif
 
 Fixed assignments: x[n, d, s] = 1 iff fixed[n, d, s] = 1.
 ```
-
-### 2.4 Cross-language mapping
-
-| Concept | Python | Kotlin (`cpsat-kt`) |
-|---|---|---|
-| Build model | `cp_model.CpModel()` | `cpModel { ... }` |
-| 3-D bool grid | dict `x[(n,d,s)]` of `new_bool_var` | `HashMap<Triple<...>, BoolVar>` |
-| `works[n,d]` aux | `x_works = {(n, d): model.new_bool_var(...)}` + linking | `boolVar(...)` + linking constraint |
-| Skip unavail cell | Don't create var for `avail=0` | Same |
-| Coverage | `model.add(sum(x[n,d,s] for n) >= demand[d,s,k])` | `constraint { sum(...) ge demand[d,s,k] }` |
 
 ### 2.5 Shared instance schema
 
@@ -548,209 +538,19 @@ cd apps/py-cp-sat/ch11-nsp-v1
 uv run python -m src.solve ../../../data/nsp/toy-01.json --log
 ```
 
-## 5. Kotlin implementation (via `cpsat-kt`)
-
-Project layout: `apps/kt-cp-sat/ch11-nsp-v1/`.
-
-```kotlin
-// apps/kt-cp-sat/ch11-nsp-v1/src/main/kotlin/Instance.kt
-package ch11
-
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import java.nio.file.Path
-import kotlin.io.path.readText
-
-@Serializable data class Horizon(val startDate: String, val days: Int)
-@Serializable data class ShiftDef(val id: String, val startHour: Int, val endHour: Int)
-@Serializable data class Unavailable(val day: Int, val shift: String? = null)
-@Serializable data class Fixed(val day: Int, val shift: String)
-@Serializable data class NurseDef(
-    val id: String,
-    val skills: List<String>,
-    val minShifts: Int,
-    val maxShifts: Int,
-    val maxConsec: Int,
-    val unavailable: List<Unavailable> = emptyList(),
-    val fixed: List<Fixed> = emptyList(),
-)
-@Serializable data class InstanceDef(
-    val horizon: Horizon,
-    val shifts: List<ShiftDef>,
-    val skills: List<String>,
-    val nurses: List<NurseDef>,
-    val demand: List<List<Map<String, Int>>>,
-    val forbiddenTransitions: List<List<String>> = listOf(listOf("N", "D")),
-)
-
-object InstanceLoader {
-    private val json = Json { ignoreUnknownKeys = true }
-    fun load(p: Path): InstanceDef = json.decodeFromString(p.readText())
-}
-```
-
-```kotlin
-// apps/kt-cp-sat/ch11-nsp-v1/src/main/kotlin/Model.kt
-package ch11
-
-import io.vanja.cpsat.*
-
-data class ModelVars(
-    val x: Map<Triple<String, Int, String>, BoolVar>,
-    val instance: InstanceDef,
-)
-
-fun buildModel(inst: InstanceDef): Pair<CpModel, ModelVars> {
-    val N = inst.nurses
-    val D = 0 until inst.horizon.days
-    val S = inst.shifts.map { it.id }
-
-    lateinit var vars: ModelVars
-
-    val model = cpModel {
-        val x = HashMap<Triple<String, Int, String>, BoolVar>()
-
-        fun cellAllowed(n: NurseDef, d: Int, s: String): Boolean =
-            n.unavailable.none { it.day == d && (it.shift == null || it.shift == s) }
-
-        for (n in N) for (d in D) for (s in S) {
-            if (cellAllowed(n, d, s)) {
-                x[Triple(n.id, d, s)] = boolVar("x_${n.id}_${d}_$s")
-            }
-        }
-
-        // Fixed assignments
-        for (n in N) for (f in n.fixed) {
-            val key = Triple(n.id, f.day, f.shift)
-            require(key in x) { "Fixed-assignment conflict: ${n.id} d${f.day} ${f.shift}" }
-            constraint { x[key]!! eq 1 }
-        }
-
-        // H1: coverage per (d, s, k)
-        for (d in D) for ((sIdx, s) in S.withIndex()) {
-            for ((k, required) in inst.demand[d][sIdx]) {
-                val eligible = N.filter { k in it.skills }
-                    .mapNotNull { x[Triple(it.id, d, s)] }
-                if (eligible.isNotEmpty()) {
-                    constraint { sum(eligible) ge required.toLong() }
-                }
-            }
-        }
-
-        // H2: at most one shift per day per nurse
-        for (n in N) for (d in D) {
-            val cells = S.mapNotNull { x[Triple(n.id, d, it)] }
-            if (cells.isNotEmpty()) constraint { sum(cells) le 1 }
-        }
-
-        // H3: forbidden transitions
-        for (n in N) for (d in 0 until inst.horizon.days - 1) {
-            for (pair in inst.forbiddenTransitions) {
-                val (s1, s2) = pair[0] to pair[1]
-                val a = x[Triple(n.id, d, s1)]
-                val b = x[Triple(n.id, d + 1, s2)]
-                if (a != null && b != null) constraint { a + b le 1 }
-            }
-        }
-
-        // H5: max consecutive working days
-        for (n in N) {
-            val W = n.maxConsec + 1
-            if (W > inst.horizon.days) continue
-            for (d0 in 0..inst.horizon.days - W) {
-                val window = buildList {
-                    for (d in d0 until d0 + W) for (s in S) {
-                        x[Triple(n.id, d, s)]?.let { add(it) }
-                    }
-                }
-                if (window.isNotEmpty()) {
-                    constraint { sum(window) le n.maxConsec.toLong() }
-                }
-            }
-        }
-
-        // H6: min/max shifts per horizon
-        for (n in N) {
-            val total = buildList {
-                for (d in D) for (s in S) {
-                    x[Triple(n.id, d, s)]?.let { add(it) }
-                }
-            }
-            constraint { sum(total) ge n.minShifts.toLong() }
-            constraint { sum(total) le n.maxShifts.toLong() }
-        }
-
-        vars = ModelVars(x, inst)
-    }
-    return model to vars
-}
-```
-
-```kotlin
-// apps/kt-cp-sat/ch11-nsp-v1/src/main/kotlin/Main.kt
-package ch11
-
-import io.vanja.cpsat.SolveResult
-import java.nio.file.Paths
-
-fun main(args: Array<String>) {
-    val inst = InstanceLoader.load(Paths.get(args[0]))
-    val (model, vars) = buildModel(inst)
-
-    val result = model.solveBlocking {
-        maxTimeInSeconds = 30.0
-        numSearchWorkers = 8
-        logSearchProgress = args.contains("--log")
-    }
-
-    when (result) {
-        is SolveResult.Optimal, is SolveResult.Feasible -> println(renderAscii(inst, vars, result.values))
-        is SolveResult.Infeasible -> { println("Infeasible."); kotlin.system.exitProcess(2) }
-        is SolveResult.Unknown -> { println("Time limit reached."); kotlin.system.exitProcess(1) }
-        is SolveResult.ModelInvalid -> error(result.message)
-    }
-}
-
-fun renderAscii(inst: InstanceDef, v: ModelVars, assn: Assignment): String {
-    val lines = mutableListOf<String>()
-    lines += "     | " + (0 until inst.horizon.days).joinToString(" ") { "d%02d".format(it) }
-    lines += "-".repeat(lines.first().length)
-    for (n in inst.nurses) {
-        val row = StringBuilder("${n.id.padEnd(4)} |")
-        for (d in 0 until inst.horizon.days) {
-            var cell = "off"
-            for (s in inst.shifts.map { it.id }) {
-                val b = v.x[Triple(n.id, d, s)]
-                if (b != null && assn[b]) { cell = " $s "; break }
-            }
-            row.append(" ").append(cell.padStart(3))
-        }
-        lines += row.toString()
-    }
-    return lines.joinToString("\n")
-}
-```
-
-Run:
-
-```bash
-cd apps/kt-cp-sat/ch11-nsp-v1
-./gradlew run --args="../../../data/nsp/toy-01.json --log"
-```
-
 ## 6. MiniZinc implementation (skip)
 
 We already proved MiniZinc carries its weight on small models in Chapter 8. For NSP v1 it would just be a translation — not worth the ceremony. You can revisit in Chapter 13 to sanity-check benchmark instance parses.
 
 ## 7. Comparison & takeaways
 
-| Observation | Python | Kotlin |
-|---|---|---|
-| LOC for the solver | ~120 | ~150 (more ceremony for kotlinx-serialization) |
-| Readability of model code | **Win** (operator overloading) | Very close (with `cpsat-kt` DSL) |
-| Validation-first path (JSON Schema) | native jsonschema | `kotlinx-serialization` + optional external JSON Schema |
-| Solve wall-time | ~0.1s on toy | ~0.1s on toy |
-| Observability (log) | identical | identical |
+| Observation | Python |
+| --- | --- |
+| LOC for the solver | ~120 |
+| Readability of model code | **Win** (operator overloading) |
+| Validation-first path (JSON Schema) | native jsonschema |
+| Solve wall-time | ~0.1s on toy |
+| Observability (log) | identical |
 
 **Key insight:** For NSP, **skip the variable when `avail=0`**. Don't create it and then constrain it to 0. Skipping is smaller, tighter, and lets presolve eliminate the entire skeleton. This is the single biggest "pattern" payoff in the chapter.
 

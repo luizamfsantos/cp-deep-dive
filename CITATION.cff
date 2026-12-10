@@ -5,10 +5,8 @@ title: "cp-deep-dive: a practical introduction to Constraint Programming with OR
 abstract: >
   A long-form teaching repository that walks readers from first principles of
   Constraint Programming to a full end-to-end Nurse Scheduling Problem (NSP)
-  application. Uses Google OR-Tools CP-SAT as the primary solver, in both
-  Python and Kotlin (via the companion `cpsat-kt` DSL), with MiniZinc as a
-  solver-agnostic modelling companion and ports to Timefold and Choco for
-  comparison.
+  application. Uses Google OR-Tools CP-SAT as the primary solver, in Python,
+  with MiniZinc as a solver-agnostic modelling companion.
 authors:
   - family-names: "Petreski"
     given-names: "Vanja"
@@ -22,7 +20,6 @@ keywords:
   - "constraint optimization"
   - "CP-SAT"
   - "OR-Tools"
-  - "Kotlin"
   - "Python"
   - "nurse scheduling problem"
   - "operations research"
