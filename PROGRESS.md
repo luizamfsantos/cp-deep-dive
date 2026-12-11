@@ -1,24 +1,22 @@
 # Your Learning Progress
 
-This is a **personal progress tracker** for working through the `cp-deep-dive`
-curriculum. Fork the repo, open this file in your own copy, and check items
-off as you go. The file is small on purpose — it's meant to live alongside
-your commits and grow with your notes.
+This is my **personal progress tracker** for working through the `cp-deep-dive`
+curriculum. 
 
-> **How to use it.** Fork the repo, clone your fork, open `PROGRESS.md` in
+
+## **How to use it.** 
+> Fork the repo, clone your fork, open `PROGRESS.md` in
 > your editor or directly on GitHub, and tick boxes / fill in dates and notes
-> as you go. Commit your progress on your own branch (e.g. `learn/<your-name>`)
-> so you keep a history.
+> as you go. 
+
 
 ## Learner profile
 
-_Fill in once when you start._
-
-- Name / handle:
-- Started on (YYYY-MM-DD):
-- Background (prior CP / OR / solver experience):
-- Primary language you already know well (Python / other / neither):
-- Goal for this curriculum (career / research / hobby / specific project):
+- Name / handle: Luiza Santos / luizamfsantos
+- Started on (YYYY-MM-DD): 2026-12-10
+- Background (prior CP / OR / solver experience): Yes
+- Primary language you already know well (Python / other / neither): Python
+- Goal for this curriculum (career / research / hobby / specific project): Learn
 
 ## Time budget at a glance
 
@@ -49,24 +47,24 @@ For each chapter:
 - fill **Hours** with the number of hours you spent on this chapter
 - use **Notes** for questions, "aha" moments, gotchas you want to remember
 
-| # | Chapter | Read | Python | Exercises | Hours | Notes |
-|---|---|---|---|---|---|---|
-| 01 | What is constraint programming? | [ ] | n/a | n/a |  |  |
-| 02 | Hello, CP-SAT | [ ] | [ ] | [ ] |  |  |
-| 04 | Classic puzzles | [ ] | [ ] | [ ] |  |  |
-| 05 | Optimization: objectives, bounds | [ ] | [ ] | [ ] |  |  |
-| 06 | Global constraints tour | [ ] | [ ] | [ ] |  |  |
-| 07 | MiniZinc tour | [ ] | n/a | [ ] |  |  |
-| 08 | MiniZinc prototype, then port | [ ] | [ ] | [ ] |  |  |
-| 09 | Job-shop scheduling | [ ] | [ ] | [ ] |  |  |
-| 10 | Calendar, shifts, transitions | [ ] | [ ] | [ ] |  |  |
-| 11 | NSP v1 — hard constraints | [ ] | [ ] | [ ] |  |  |
-| 12 | NSP v2 — soft constraints, fairness | [ ] | [ ] | [ ] |  |  |
-| 13 | NSP v3 — benchmarks & tuning | [ ] | [ ] | [ ] |  |  |
-| 14 | Spec-driven design | [ ] | n/a | [ ] |  |  |
-| 15 | FastAPI backend | [ ] | [ ] | [ ] |  |  |
-| 16 | Web UI (Vite + React) | [ ] | n/a | [ ] |  |  |
-| 17 | Containerize & deploy | [ ] | [ ] | [ ] |  |  |
+| #   | Chapter                             | Read | Python | Exercises | Hours | Notes |
+| --- | ----------------------------------- | ---- | ------ | --------- | ----- | ----- |
+| 01  | What is constraint programming?     | [ ]  | n/a    | n/a       |       |       |
+| 02  | Hello, CP-SAT                       | [ ]  | [ ]    | [ ]       |       |       |
+| 04  | Classic puzzles                     | [ ]  | [ ]    | [ ]       |       |       |
+| 05  | Optimization: objectives, bounds    | [ ]  | [ ]    | [ ]       |       |       |
+| 06  | Global constraints tour             | [ ]  | [ ]    | [ ]       |       |       |
+| 07  | MiniZinc tour                       | [ ]  | n/a    | [ ]       |       |       |
+| 08  | MiniZinc prototype, then port       | [ ]  | [ ]    | [ ]       |       |       |
+| 09  | Job-shop scheduling                 | [ ]  | [ ]    | [ ]       |       |       |
+| 10  | Calendar, shifts, transitions       | [ ]  | [ ]    | [ ]       |       |       |
+| 11  | NSP v1 — hard constraints           | [ ]  | [ ]    | [ ]       |       |       |
+| 12  | NSP v2 — soft constraints, fairness | [ ]  | [ ]    | [ ]       |       |       |
+| 13  | NSP v3 — benchmarks & tuning        | [ ]  | [ ]    | [ ]       |       |       |
+| 14  | Spec-driven design                  | [ ]  | n/a    | [ ]       |       |       |
+| 15  | FastAPI backend                     | [ ]  | [ ]    | [ ]       |       |       |
+| 16  | Web UI (Vite + React)               | [ ]  | n/a    | [ ]       |       |       |
+| 17  | Containerize & deploy               | [ ]  | [ ]    | [ ]       |       |       |
 
 ## Exercise log
 

@@ -1,10 +1,17 @@
 # Chapter 01 — What is Constraint Programming?
 
-> **Phase 1: CP theory (ELI5 → vocabulary)** · Estimated: ~2h · Status: ready-to-start · Last updated: 2026-04-19
+> **Phase 1: CP theory (ELI5 → vocabulary)** ·
+> Estimated: ~2h 
+> Status: ready-to-start 
+> Last updated: 2026-04-19
 
 ## Goal
 
-After this chapter you can explain constraint programming to a smart friend in three sentences, distinguish a CSP from a COP, and recognize when a problem is "CP-shaped" versus when it belongs to MILP, SAT, or a metaheuristic. No code — just mental models and vocabulary you'll carry through the rest of the project.
+After this chapter you can: 
+1. explain constraint programming to a smart friend in three sentences,
+2. distinguish a CSP from a COP, 
+3. recognize when a problem is "CP-shaped" versus when it belongs to MILP, SAT, or a metaheuristic. 
+
 
 ## Before you start
 

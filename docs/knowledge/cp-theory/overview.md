@@ -1,8 +1,10 @@
-# Constraint Programming: A Primer
+c# Constraint Programming: A Primer
 
 ## 1. ELI5 Definition
 
-Imagine you're trying to seat 10 guests at a dinner party, and some people refuse to sit next to each other, one couple must sit together, and grandma needs to be near the bathroom. Constraint Programming (CP) is a way of telling a computer the *rules* of your puzzle ("who can sit where") and letting it figure out a valid arrangement on its own — without you having to spell out *how* to search. You describe *what* must be true; the solver handles the *how*.
+Imagine you're trying to seat 10 guests at a dinner party, and some people refuse to sit next to each other, one couple must sit together, and grandma needs to be near the bathroom. (*This would be good for bride-zillas*) 
+
+Constraint Programming (CP) is a way of telling a computer the *rules* of your puzzle ("who can sit where") and letting it figure out a valid arrangement on its own — without you having to spell out *how* to search. You describe *what* must be true; the solver handles the *how*.
 
 ## 2. CSP vs COP
 
@@ -13,25 +15,27 @@ A **Constraint Satisfaction Problem (CSP)** asks: *is there any assignment of va
 
 Formally, a CSP is a triple ⟨X, D, C⟩ where X is a set of variables, D the set of their domains, and C the set of constraints (https://en.wikipedia.org/wiki/Constraint_satisfaction_problem). A COP adds an objective function f: solutions → ℝ to be optimized.
 
+> [!note] CSP vs COP 
+> Factible solution vs Optimization 
 ## 3. Core Vocabulary
 
-| Term | Definition |
-|------|------------|
-| **Variable** | An unknown whose value must be determined; e.g. `X = color of France`. |
-| **Domain** | The finite (or interval) set of values a variable may take; e.g. `D(X) = {red, green, blue, yellow}`. |
-| **Constraint** | A relation over a subset of variables restricting which value combinations are allowed; e.g. `X ≠ Y`. |
-| **Assignment** | A mapping of (some or all) variables to specific values from their domains; *partial* if incomplete, *total* if every variable has a value. |
-| **Solution** | A total assignment that satisfies every constraint simultaneously. |
-| **Propagator** | An algorithm attached to a constraint that prunes values from domains that cannot appear in any solution; it narrows domains without enumerating assignments. |
-| **Branching** | The decision step where the solver splits the problem (e.g. `X = 3` vs `X ≠ 3`) to explore alternatives. |
-| **Search tree** | The implicit tree of all branching decisions explored during search; leaves are either solutions or dead ends. |
-| **Consistency** | A property measuring how much local inference has been performed; stronger consistency ⇒ tighter domains ⇒ smaller search (https://en.wikipedia.org/wiki/Local_consistency). |
-| **Global constraint** | A constraint capturing a combinatorial substructure over many variables (e.g. `AllDifferent(X₁…Xₙ)`), shipped with a dedicated efficient propagator (https://en.wikipedia.org/wiki/Global_constraint). |
-| **Redundant constraint** | A constraint logically implied by others; it adds no solutions but can boost propagation and prune search faster. |
-| **Symmetry breaking** | Extra constraints that eliminate equivalent-up-to-symmetry solutions (e.g. `X₁ ≤ X₂`) to avoid re-exploring the same essential configuration. |
-| **Implied constraint** | Same idea as redundant: a deduced relation added explicitly to strengthen propagation. |
-| **Channeling constraint** | A constraint linking two alternative viewpoints of the same problem (e.g. primal `X[i] = j` iff dual `Y[j] = i`) so propagation flows between them. |
-| **Hall interval** | In AllDifferent reasoning, an interval `[a,b]` such that the number of variables whose domain fits inside `[a,b]` equals `b−a+1`; those variables must use exactly those values, forcing the rest to avoid them (Régin 1994; used by bounds-consistent AllDifferent). |
+| Term                            | Definition                                                                                                                                                                                                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Variable**                    | An unknown whose value must be determined; e.g. `X = color of France`.                                                                                                                                                                                                      |
+| **Domain**                      | The finite (or interval) set of values a variable may take; e.g. `D(X) = {red, green, blue, yellow}`.                                                                                                                                                                       |
+| **Constraint**                  | A relation over a subset of variables restricting which value combinations are allowed; e.g. `X ≠ Y`.                                                                                                                                                                       |
+| **Assignment**                  | A mapping of (some or all) variables to specific values from their domains; *partial* if incomplete, *total* if every variable has a value.                                                                                                                                 |
+| **Solution**                    | A total assignment that satisfies every constraint simultaneously.                                                                                                                                                                                                          |
+| ==🟠**Propagator**==            | ==🟠An algorithm attached to a constraint that prunes values from domains that cannot appear in any solution; it narrows domains without enumerating assignments.==                                                                                                         |
+| **Branching**                   | The decision step where the solver splits the problem (e.g. `X = 3` vs `X ≠ 3`) to explore alternatives.                                                                                                                                                                    |
+| **Search tree**                 | The implicit tree of all branching decisions explored during search; leaves are either solutions or dead ends.                                                                                                                                                              |
+| ==🟠**Consistency**==           | ==🟠A property measuring how much local inference has been performed; stronger consistency ⇒ tighter domains ⇒ smaller search (https://en.wikipedia.org/wiki/Local_consistency).==                                                                                          |
+| **Global constraint**           | A constraint capturing a combinatorial substructure over many variables (e.g. `AllDifferent(X₁…Xₙ)`), shipped with a dedicated efficient propagator (https://en.wikipedia.org/wiki/Global_constraint).                                                                      |
+| **Redundant constraint**        | A constraint logically implied by others; it adds no solutions but can boost propagation and prune search faster.                                                                                                                                                           |
+| **Symmetry breaking**           | Extra constraints that eliminate equivalent-up-to-symmetry solutions (e.g. `X₁ ≤ X₂`) to avoid re-exploring the same essential configuration.                                                                                                                               |
+| **Implied constraint**          | Same idea as redundant: a deduced relation added explicitly to strengthen propagation.                                                                                                                                                                                      |
+| ==🟠**Channeling constraint**== | ==🟠A constraint linking two alternative viewpoints of the same problem (e.g. primal `X[i] = j` iff dual `Y[j] = i`) so propagation flows between them.==                                                                                                                   |
+| ==🟠**Hall interval**==         | ==🟠In AllDifferent reasoning, an interval `[a,b]` such that the number of variables whose domain fits inside `[a,b]` equals `b−a+1`; those variables must use exactly those values, forcing the rest to avoid them (Régin 1994; used by bounds-consistent AllDifferent).== |
 
 ## 4. How a CP Solver Works Under the Hood
 
@@ -61,16 +65,16 @@ Variable and value ordering heuristics (e.g. `dom/wdeg`, `IBS`, activity-based) 
 
 A **global constraint** captures a recurring combinatorial substructure and ships with a specialized filtering algorithm (https://en.wikipedia.org/wiki/Global_constraint). Why they matter: decomposing them into primitive binary/ternary constraints loses *structural* information, so the resulting propagation is much weaker. A dedicated propagator can, for instance, exploit matching theory, flow networks, or automata to prune domains that a decomposition cannot reach.
 
-| Constraint | Encodes | Why a specialized propagator wins |
-|------------|---------|-----------------------------------|
-| **AllDifferent(X₁…Xₙ)** | All variables must take pairwise distinct values. | Régin's 1994 algorithm uses bipartite matching to enforce *domain consistency* in O(n²·d); a naive `O(n²)` clique of `≠` constraints only gives arc consistency on pairs and misses the global pigeonhole. |
-| **Cumulative(tasks, capacity)** | At every time point, the sum of resource demands of running tasks ≤ capacity. | Time-table, edge-finding, and energetic reasoning propagators prune far more than summing per-time-point `≤` constraints; essential for scheduling. |
-| **Circuit(next[1..n])** | Variables define a single Hamiltonian circuit over n nodes. | Uses graph reachability / SCC algorithms to forbid sub-tours; a decomposition cannot detect that a partial assignment already creates a small cycle. |
-| **Element(i, array, v)** | `v = array[i]` where `i` is itself a variable (array indexing into a CP model). | Enables table-lookups and piecewise relations with tight propagation in both directions. |
-| **Table(X, allowedTuples)** | The assignment of `X` must equal one of the listed tuples (extensional constraint). | Compressed-table, MDD-based, and STR propagators achieve domain consistency efficiently, often beating hand-coded decompositions. |
-| **NoOverlap / Disjunctive(tasks)** | A set of intervals must not overlap on a single resource. | Edge-finding and not-first/not-last rules enforce strong pruning in O(n log n), crucial for job-shop. |
-| **GCC — Global Cardinality Constraint** | For each value `v`, the number of variables taking `v` lies in `[l_v, u_v]`. | Generalizes AllDifferent; Régin's flow-based algorithm enforces domain consistency in polynomial time. |
-| **Regular(X, automaton)** | The sequence X₁…Xₙ must be accepted by a given finite automaton. | Pesant's algorithm propagates via a layered graph in O(n·|Q|·|Σ|); perfect for rostering and sequencing rules that decomposition would blow up. |
+| Constraint                              | Encodes                                                                             | Why a specialized propagator wins                                                                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AllDifferent(X₁…Xₙ)**                 | All variables must take pairwise distinct values.                                   | Régin's 1994 algorithm uses bipartite matching to enforce *domain consistency* in O(n²·d); a naive `O(n²)` clique of `≠` constraints only gives arc consistency on pairs and misses the global pigeonhole. |
+| **Cumulative(tasks, capacity)**         | At every time point, the sum of resource demands of running tasks ≤ capacity.       | Time-table, edge-finding, and energetic reasoning propagators prune far more than summing per-time-point `≤` constraints; essential for scheduling.                                                        |
+| **Circuit(next[1..n])**                 | Variables define a single Hamiltonian circuit over n nodes.                         | Uses graph reachability / SCC algorithms to forbid sub-tours; a decomposition cannot detect that a partial assignment already creates a small cycle.                                                       |
+| **Element(i, array, v)**                | `v = array[i]` where `i` is itself a variable (array indexing into a CP model).     | Enables table-lookups and piecewise relations with tight propagation in both directions.                                                                                                                   |
+| **Table(X, allowedTuples)**             | The assignment of `X` must equal one of the listed tuples (extensional constraint). | Compressed-table, MDD-based, and STR propagators achieve domain consistency efficiently, often beating hand-coded decompositions.                                                                          |
+| **NoOverlap / Disjunctive(tasks)**      | A set of intervals must not overlap on a single resource.                           | Edge-finding and not-first/not-last rules enforce strong pruning in O(n log n), crucial for job-shop.                                                                                                      |
+| **GCC — Global Cardinality Constraint** | For each value `v`, the number of variables taking `v` lies in `[l_v, u_v]`.        | Generalizes AllDifferent; Régin's flow-based algorithm enforces domain consistency in polynomial time.                                                                                                     |
+| **Regular(X, automaton)**               | The sequence X₁…Xₙ must be accepted by a given finite automaton.                    | Pesant's algorithm propagates via a layered graph in O(n·\| Q\|·\| Σ\| ); perfect for rostering and sequencing rules that decomposition would blow up.                                                     |
 
 MiniZinc and the Global Constraint Catalogue list ~400 named global constraints (https://sofdem.github.io/gccat/).
 
