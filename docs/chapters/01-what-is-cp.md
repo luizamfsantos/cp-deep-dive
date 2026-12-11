@@ -169,11 +169,11 @@ If you want to see what the 4-queens model looks like in a declarative modeling 
 **Problem.** Take the following mini-Sudoku (4×4 grid with 2×2 boxes, digits 1-4):
 
 ```
-| 1 . | . 4 |
-| . 3 | 1 . |
+| 1 . | . . |
+| . 3 | 1 4 |
 +-----+-----+
-| . 1 | 3 . |
-| 4 . | . 2 |
+| 4 . | 3 . |
+| . 1 | . 2 |
 ```
 
 Solve it by hand. Every time you fill a cell, write down which inference rule you applied. Recognized rules:
