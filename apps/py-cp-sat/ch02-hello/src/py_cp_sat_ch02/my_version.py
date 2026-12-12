@@ -1,11 +1,10 @@
 from ortools.sat.python import cp_model
 
 
-def test_sample_sat():
+def test_sample_sat(lb: int, uby: int, ubx: int):
     model = cp_model.CpModel()
 
     # define the variables
-    lb, uby, ubx = 0, 4, 4
     x = model.new_int_var(lb, ubx, "x")
     y = model.new_int_var(lb, uby, "y")
 
@@ -32,4 +31,8 @@ def test_sample_sat():
         print("Solver could not find optimal solution")
 
 
-test_sample_sat()
+print("First problem: ")
+test_sample_sat(0, 5, 4)
+
+print("Exercise 2.1: tighten the constraint ")
+test_sample_sat(0, 4, 4)
