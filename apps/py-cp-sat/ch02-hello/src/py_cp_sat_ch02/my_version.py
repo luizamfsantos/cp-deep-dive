@@ -18,5 +18,17 @@ def test_sample_sat():
 
     print(model)
 
+    # create the solver and solve the model
+    solver = cp_model.CpSolver()
+    status = solver.solve(model)
+
+    if status == cp_model.OPTIMAL:
+        print(f"Optimal objective: {solver.objective_value}")
+        x_val = solver.value(x)
+        y_val = solver.value(y)
+        print(f"Solution: x:{x_val} and y:{y_val}")
+    else:
+        print("Solver could not find optimal solution")
+
 
 test_sample_sat()
