@@ -50,7 +50,7 @@ For each chapter:
 | #   | Chapter                             | Read | Python | Exercises | Hours | Notes |
 | --- | ----------------------------------- | ---- | ------ | --------- | ----- | ----- |
 | 01  | What is constraint programming?     | [x]  | n/a    | [x]       | 5     |       |
-| 02  | Hello, CP-SAT                       | [ ]  | [ ]    | [ ]       |       |       |
+| 02  | Hello, CP-SAT                       | [x]  | [x]    | [x]       | 3     |       |
 | 04  | Classic puzzles                     | [ ]  | [ ]    | [ ]       |       |       |
 | 05  | Optimization: objectives, bounds    | [ ]  | [ ]    | [ ]       |       |       |
 | 06  | Global constraints tour             | [ ]  | [ ]    | [ ]       |       |       |

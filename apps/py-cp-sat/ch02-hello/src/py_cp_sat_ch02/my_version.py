@@ -62,6 +62,7 @@ def solve_cop(
     solver.parameters.max_time_in_seconds = 30.0
     status = solver.solve(model)
 
+    print(f"It took {solver.wall_time}s")
     if status == cp_model.OPTIMAL:
         print(f"Optimal objective: {solver.objective_value}")
         x_val = solver.value(x)
@@ -89,3 +90,7 @@ solve_csp(0, 4, 5, 5)
 
 print("Exercise 2.4: add integer multiplication")
 solve_cop(0, 4, 5, 5, z_var=True)
+
+print("Exercise 2.5: time the model")
+solve_cop(0, 4, 5, 5)
+solve_cop(0, 1000000, 1000000, 5)

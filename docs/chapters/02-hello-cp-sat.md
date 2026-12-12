@@ -221,15 +221,16 @@ The point of this tour: notice that MiniZinc reads like math too, but without a 
 
 ## 7. Comparison & takeaways
 
-| Aspect | Python |
-| --- | --- |
-| Lines to model | ~7 |
-| Linear expressions | `3*x + 2*y == 12` |
-| Status handling | `if status == OPTIMAL: ...` |
-| Setup friction | `uv add ortools` |
-| Runtime | ~10ms |
-| Iteration speed | edit + run instantly |
+| Aspect              | Python                                                           |
+| ------------------- | ---------------------------------------------------------------- |
+| Lines to model      | ~7                                                               |
+| Linear expressions  | `3*x + 2*y == 12`                                                |
+| Status handling     | `if status == OPTIMAL: ...`                                      |
+| Setup friction      | `uv add ortools`                                                 |
+| Runtime             | ~10ms                                                            |
+| Iteration speed     | edit + run instantly                                             |
 | Compile-time safety | weak; type-stubs help but `x + 1` returns a runtime-typed object |
+|                     |                                                                  |
 
 **Key insight.** *The C++ solver core runs for tens of milliseconds; 99% of the runtime is the search, not the model-building.* Python is just the thin layer that describes the model.
 
