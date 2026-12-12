@@ -11,7 +11,7 @@ class SolutionCollector(cp_model.CpSolverSolutionCallback):
         self.solutions.append({v.name: self.value(v) for v in self._variables})
 
 
-def solve_csp(lb: int, ubx: int, uby: int):
+def define_model(lb: int, ubx: int, uby: int, sum_cap: int):
     model = cp_model.CpModel()
 
     # define the variables
@@ -20,7 +20,12 @@ def solve_csp(lb: int, ubx: int, uby: int):
 
     # define the constraint
     model.add(3 * x + 2 * y == 12)
-    model.add(x + y <= 5)
+    model.add(x + y <= sum_cap)
+    return model, x, y
+
+
+def solve_csp(lb: int, ubx: int, uby: int, sum_cap: int):
+    model, x, y = define_model(lb, ubx, uby, sum_cap)
 
     # create the solver and solve the model
     solver = cp_model.CpSolver()
@@ -35,21 +40,20 @@ def solve_csp(lb: int, ubx: int, uby: int):
     print(f"Solutions: {collector.solutions}")
 
 
-def solve_cop(lb: int, ubx: int, uby: int, sum_cap: int, infeasible: bool = False):
-    model = cp_model.CpModel()
+def solve_cop(
+    lb: int, ubx: int, uby: int, sum_cap: int, infeasible: bool = False, z_var: bool = False
+):
 
-    # define the variables
-    x = model.new_int_var(lb, ubx, "x")
-    y = model.new_int_var(lb, uby, "y")
-
-    # define the constraint
-    model.add(3 * x + 2 * y == 12)
-    model.add(x + y <= sum_cap)
+    model, x, y = define_model(lb, ubx, uby, sum_cap)
     if infeasible:
         model.add(x + y >= 10)
 
     # add objective
     model.maximize(x + y)
+
+    if z_var:
+        z = model.new_int_var(0, 20, "z")
+        model.add_multiplication_equality(z, [x, y])
 
     print(model)
 
@@ -62,7 +66,8 @@ def solve_cop(lb: int, ubx: int, uby: int, sum_cap: int, infeasible: bool = Fals
         print(f"Optimal objective: {solver.objective_value}")
         x_val = solver.value(x)
         y_val = solver.value(y)
-        print(f"Solution: x:{x_val} and y:{y_val}")
+        z_val = f"z:{solver.value(z)}" if z_var else ""
+        print(f"Solution: x:{x_val} and y:{y_val} {z_val}")
     elif status == cp_model.INFEASIBLE:
         print("Model is infeasible")
         print(model.validate())
@@ -80,4 +85,7 @@ print("Exercise 2.2: make it infeasible ")
 solve_cop(0, 4, 5, 5, infeasible=True)
 
 print("Exercise 2.3: enumerate all feasible solutions")
-solve_csp(0, 4, 5)
+solve_csp(0, 4, 5, 5)
+
+print("Exercise 2.4: add integer multiplication")
+solve_cop(0, 4, 5, 5, z_var=True)
