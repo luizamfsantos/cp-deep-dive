@@ -18,7 +18,7 @@ On top of that, CP-SAT is a **parallel portfolio solver**. Each worker runs a di
 Key distinctions from a classical MIP solver:
 - Works over **integers and Booleans only** (reals must be scaled to integers).
 - All variables are **bounded** — no unbounded integers.
-- It's branded "CP-SAT-LP" internally; Perron & Didier's 2023 paper is titled "The CP-SAT-LP Solver" (LIPIcs CP 2023, vol. 280).
+- It's branded "CP-SAT-LP" internally; Perron & Didier's 2023 invited talk is titled "The CP-SAT-LP Solver" (LIPIcs CP 2023, vol. 280).
 
 Positioning statement: *CP-SAT is the solver you reach for when your problem has combinatorial structure (scheduling, assignment, routing, packing, rostering) but is too large or too integer-heavy for a pure CP solver, and too discrete or non-linear for a pure MIP solver.*
 
@@ -153,32 +153,32 @@ Source: <https://developers.google.com/optimization/cp/cp_example>.
 
 Every constraint is a method on `CpModel` returning a `Constraint` object. Capturing that object lets you attach `OnlyEnforceIf(literal)` to make it a **half-reified** constraint (enforced only when the literal is true).
 
-| Category | Python (`CpModel.*`) | Java (`CpModel.*`) | What it does |
-|---|---|---|---|
-| Linear | `add(expr <= v)`, `add(expr == v)`, `add(expr >= v)`, `add_linear_constraint(expr, lb, ub)` | `addLessOrEqual`, `addEquality`, `addGreaterOrEqual`, `addLinearConstraint` | General linear constraint; integer-linear only |
-| Not equal | `add(x != y)` / `add_different` | `addDifferent` | Disequality |
-| All-different | `add_all_different(xs)` | `addAllDifferent(xs)` | All values distinct |
-| Element | `add_element(index, values, target)` | `addElement(index, values, target)` | `target == values[index]` |
-| Inverse | `add_inverse(xs, ys)` | `addInverse(xs, ys)` | `ys[xs[i]] == i` |
-| Boolean OR | `add_bool_or([lits])` | `addBoolOr(lits)` | ≥1 literal true |
-| Boolean AND | `add_bool_and([lits])` | `addBoolAnd(lits)` | All literals true |
-| Boolean XOR | `add_bool_xor([lits])` | `addBoolXor(lits)` | Odd count true |
-| Exactly N | `add_exactly_one`, `add_at_most_one`, `add_at_least_one` | `addExactlyOne`, `addAtMostOne`, `addAtLeastOne` | Cardinality shortcuts |
-| Implication | `add_implication(a, b)` | `addImplication(a, b)` | `a ⇒ b` |
-| Min / Max | `add_min_equality(t, xs)`, `add_max_equality(t, xs)` | `addMinEquality`, `addMaxEquality` | `t = min/max(xs)` |
-| Abs | `add_abs_equality(t, x)` | `addAbsEquality(t, x)` | `t = |x|` |
-| Mul | `add_multiplication_equality(t, [x,y,...])` | `addMultiplicationEquality` | `t = ∏xᵢ` |
-| Div | `add_division_equality(t, x, y)` | `addDivisionEquality` | Integer division |
-| Mod | `add_modulo_equality(t, x, y)` | `addModuloEquality` | `t = x mod y` |
-| Circuit | `add_circuit([(src,dst,lit), ...])` | `addCircuit` | Hamiltonian circuit with optional arcs |
-| Multiple circuit | `add_multiple_circuit([...])` | `addMultipleCircuit` | Multiple routes from depot 0 (VRP) |
-| Automaton | `add_automaton(transition_vars, start, finals, transitions)` | `addAutomaton` | DFA constraint over a sequence |
-| NoOverlap (1D) | `add_no_overlap([intervals])` | `addNoOverlap` | Disjoint intervals |
-| NoOverlap2D | `add_no_overlap_2d([x_intervals], [y_intervals])` | `addNoOverlap2D` | Non-overlapping rectangles (bin packing, 2D cutting) |
-| Cumulative | `add_cumulative(intervals, demands, capacity)` | `addCumulative` | Σ demands(active) ≤ capacity at all t |
-| Reservoir | `add_reservoir_constraint(times, level_changes, lo, hi)` + `_with_active` variant | `addReservoirConstraint` | Level stays in [lo,hi] |
-| Lex | `add_lex_less`, `add_lex_less_or_equal` (Python helpers) | via reification | Lexicographic order on sequences |
-| Assumptions | `add_assumption`, `add_assumptions` | `addAssumption`, `addAssumptions` | Marker literals for infeasibility cores |
+| Category         | Python (`CpModel.*`)                                                                        | Java (`CpModel.*`)                                                          | What it does                                         |
+| ---------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Linear           | `add(expr <= v)`, `add(expr == v)`, `add(expr >= v)`, `add_linear_constraint(expr, lb, ub)` | `addLessOrEqual`, `addEquality`, `addGreaterOrEqual`, `addLinearConstraint` | General linear constraint; integer-linear only       |
+| Not equal        | `add(x != y)` / `add_different`                                                             | `addDifferent`                                                              | Disequality                                          |
+| All-different    | `add_all_different(xs)`                                                                     | `addAllDifferent(xs)`                                                       | All values distinct                                  |
+| Element          | `add_element(index, values, target)`                                                        | `addElement(index, values, target)`                                         | `target == values[index]`                            |
+| Inverse          | `add_inverse(xs, ys)`                                                                       | `addInverse(xs, ys)`                                                        | `ys[xs[i]] == i`                                     |
+| Boolean OR       | `add_bool_or([lits])`                                                                       | `addBoolOr(lits)`                                                           | ≥1 literal true                                      |
+| Boolean AND      | `add_bool_and([lits])`                                                                      | `addBoolAnd(lits)`                                                          | All literals true                                    |
+| Boolean XOR      | `add_bool_xor([lits])`                                                                      | `addBoolXor(lits)`                                                          | Odd count true                                       |
+| Exactly N        | `add_exactly_one`, `add_at_most_one`, `add_at_least_one`                                    | `addExactlyOne`, `addAtMostOne`, `addAtLeastOne`                            | Cardinality shortcuts                                |
+| Implication      | `add_implication(a, b)`                                                                     | `addImplication(a, b)`                                                      | `a ⇒ b`                                              |
+| Min / Max        | `add_min_equality(t, xs)`, `add_max_equality(t, xs)`                                        | `addMinEquality`, `addMaxEquality`                                          | `t = min/max(xs)`                                    |
+| Abs              | `add_abs_equality(t, x)`                                                                    | `addAbsEquality(t, x)`                                                      | $t =\| x\|$                                          |
+| Mul              | `add_multiplication_equality(t, [x,y,...])`                                                 | `addMultiplicationEquality`                                                 | $t = \Pi xᵢ$                                         |
+| Div              | `add_division_equality(t, x, y)`                                                            | `addDivisionEquality`                                                       | Integer division                                     |
+| Mod              | `add_modulo_equality(t, x, y)`                                                              | `addModuloEquality`                                                         | `t = x mod y`                                        |
+| Circuit          | `add_circuit([(src,dst,lit), ...])`                                                         | `addCircuit`                                                                | Hamiltonian circuit with optional arcs               |
+| Multiple circuit | `add_multiple_circuit([...])`                                                               | `addMultipleCircuit`                                                        | Multiple routes from depot 0 (VRP)                   |
+| Automaton        | `add_automaton(transition_vars, start, finals, transitions)`                                | `addAutomaton`                                                              | DFA constraint over a sequence                       |
+| NoOverlap (1D)   | `add_no_overlap([intervals])`                                                               | `addNoOverlap`                                                              | Disjoint intervals                                   |
+| NoOverlap2D      | `add_no_overlap_2d([x_intervals], [y_intervals])`                                           | `addNoOverlap2D`                                                            | Non-overlapping rectangles (bin packing, 2D cutting) |
+| Cumulative       | `add_cumulative(intervals, demands, capacity)`                                              | `addCumulative`                                                             | Σ demands(active) ≤ capacity at all t                |
+| Reservoir        | `add_reservoir_constraint(times, level_changes, lo, hi)` + `_with_active` variant           | `addReservoirConstraint`                                                    | Level stays in [lo,hi]                               |
+| Lex              | `add_lex_less`, `add_lex_less_or_equal` (Python helpers)                                    | via reification                                                             | Lexicographic order on sequences                     |
+| Assumptions      | `add_assumption`, `add_assumptions`                                                         | `addAssumption`, `addAssumptions`                                           | Marker literals for infeasibility cores              |
 
 Reification example — "buy is active only if budget > 100":
 

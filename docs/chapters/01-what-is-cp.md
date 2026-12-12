@@ -176,7 +176,7 @@ If you want to see what the 4-queens model looks like in a declarative modeling 
 | . 1 | . 2 |
 ```
 
-Solve it by hand. Every time you fill a cell, write down which inference rule you applied. Recognized rules:
+Solve it by hand. Every time you fill a cell, write down which inference rule you applied. Recognized rules: (*these rules are a bit confusing, I can solve the sudoku but have trouble naming the steps*)
 
 - **Naked single** — only one digit fits in this cell given its row/column/box.
 - **Hidden single** — this digit has only one legal cell in its row (or column, or box).
@@ -239,8 +239,6 @@ Count: three variables, but only two possible values. What happens in a pairwise
 SAT is for pure boolean problems. MILP shines when variables are continuous and constraints are linear. Metaheuristics shine at massive scale where proof of optimality is a luxury. CP-SAT wins when combinatorial structure + integers + side constraints dominate.
 
 </details>
-
-Solutions for these are in `apps/py-cp-sat/ch01-what-is-cp/solutions/` (only 1.1 has a deterministic solution; the rest are short-answer — discussion-style rubrics live there for self-grading). Try them yourself before peeking.
 
 ## 9. Self-check
 
