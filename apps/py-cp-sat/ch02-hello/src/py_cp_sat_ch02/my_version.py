@@ -13,6 +13,9 @@ def test_sample_sat():
     model.add(3 * x + 2 * y == 12)
     model.add(x + y <= 5)
 
+    # add objective
+    model.maximize(x + y)
+
     print(model)
 
 
