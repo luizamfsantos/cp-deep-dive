@@ -14,22 +14,44 @@ import com.google.ortools.sat.TableConstraint as JTableConstraint
  * constraints share an optional list of enforcement literals so the builder
  * can be reused for [enforceIf] etc.
  *
- * To add a relation, either:
- * - let the last expression in the block be a [Relation] (caught via `+relation` or by direct call on `relation(...)`),
- * - or use `unaryPlus` (`+x eq 0`).
+ * Inside the block the comparison operators are members of this class, and
+ * they stage the relation they create. `x eq 0`, `+(x eq 0)` and
+ * `relation(x eq 0)` therefore all add the same constraint, once.
  *
- * In practice the idiomatic style is simply `expr eq other` on its own line
- * — Kotlin evaluates the expression to a [Relation], which we capture via
- * the `Relation.flush()` hook that the DSL plumbs through `unaryPlus` under
- * the hood. To keep the common case ergonomic we expose both: `expr eq 0`
- * and `+(expr eq 0)` both work.
+ * A relation created outside the block is staged by `+rel` or `relation(rel)`.
  */
 @CpSatDsl
 public class ConstraintBuilder internal constructor(
     internal val model: CpModel,
     internal val enforcers: List<com.google.ortools.sat.Literal> = emptyList(),
 ) {
-    internal val pending = mutableListOf<Relation>()
+    // A set, so that `+(x eq y)` does not add the relation a second time.
+    // Relation has no equals(), so two separate `x eq y` lines both count.
+    internal val pending = linkedSetOf<Relation>()
+
+    private fun stage(left: LinearExpr, op: RelOp, right: RelSide): Relation =
+        Relation(RelSide.Expr(left), op, right).also { pending.add(it) }
+
+    public infix fun LinearExpr.eq(other: LinearExpr): Relation = stage(this, RelOp.EQ, RelSide.Expr(other))
+    public infix fun LinearExpr.neq(other: LinearExpr): Relation = stage(this, RelOp.NEQ, RelSide.Expr(other))
+    public infix fun LinearExpr.le(other: LinearExpr): Relation = stage(this, RelOp.LE, RelSide.Expr(other))
+    public infix fun LinearExpr.lt(other: LinearExpr): Relation = stage(this, RelOp.LT, RelSide.Expr(other))
+    public infix fun LinearExpr.ge(other: LinearExpr): Relation = stage(this, RelOp.GE, RelSide.Expr(other))
+    public infix fun LinearExpr.gt(other: LinearExpr): Relation = stage(this, RelOp.GT, RelSide.Expr(other))
+
+    public infix fun LinearExpr.eq(other: Long): Relation = stage(this, RelOp.EQ, RelSide.Const(other))
+    public infix fun LinearExpr.neq(other: Long): Relation = stage(this, RelOp.NEQ, RelSide.Const(other))
+    public infix fun LinearExpr.le(other: Long): Relation = stage(this, RelOp.LE, RelSide.Const(other))
+    public infix fun LinearExpr.lt(other: Long): Relation = stage(this, RelOp.LT, RelSide.Const(other))
+    public infix fun LinearExpr.ge(other: Long): Relation = stage(this, RelOp.GE, RelSide.Const(other))
+    public infix fun LinearExpr.gt(other: Long): Relation = stage(this, RelOp.GT, RelSide.Const(other))
+
+    public infix fun LinearExpr.eq(other: Int): Relation = stage(this, RelOp.EQ, RelSide.Const(other.toLong()))
+    public infix fun LinearExpr.neq(other: Int): Relation = stage(this, RelOp.NEQ, RelSide.Const(other.toLong()))
+    public infix fun LinearExpr.le(other: Int): Relation = stage(this, RelOp.LE, RelSide.Const(other.toLong()))
+    public infix fun LinearExpr.lt(other: Int): Relation = stage(this, RelOp.LT, RelSide.Const(other.toLong()))
+    public infix fun LinearExpr.ge(other: Int): Relation = stage(this, RelOp.GE, RelSide.Const(other.toLong()))
+    public infix fun LinearExpr.gt(other: Int): Relation = stage(this, RelOp.GT, RelSide.Const(other.toLong()))
 
     /** Stage [this] relation to be added when the block completes. */
     public operator fun Relation.unaryPlus() {
@@ -92,21 +114,15 @@ public class ConstraintBuilder internal constructor(
 
 /**
  * Add one or more relational constraints to this model. Inside the block,
- * write relations like `x eq y`, `sum(vars) le 3`, etc. — each is implicitly
- * staged via [ConstraintBuilder.unaryPlus], which is `operator fun` so no
- * explicit prefix is needed on each line *as long as the line consists
- * solely of a `Relation` expression*. If a line gets complicated, wrap with
- * `+(...)` or `relation(...)` explicitly.
+ * write relations like `x eq y`, `sum(vars) le 3`, etc. Each one is added when
+ * the block completes. The `+` prefix is optional:
  *
  * ```kotlin
  * constraint {
- *     +(x + y eq 10)
+ *     x + y eq 10
  *     +(2 * x le 5)
  * }
  * ```
- *
- * The `+` prefix is the idiomatic Kotlin way to stage an expression inside a
- * DSL block — it compiles to a call of `Relation.unaryPlus()` on the builder.
  */
 public fun CpModel.constraint(block: ConstraintBuilder.() -> Unit) {
     val b = ConstraintBuilder(this)
