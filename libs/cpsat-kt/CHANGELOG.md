@@ -9,6 +9,9 @@ All notable changes to `cpsat-kt` are documented here. Format follows
 ### Fixed
 - `lexLeq` constrained only the first position: after a tie the solver could
   leave the remaining positions free, so `[1, 3] <= [1, 0]` was accepted.
+- A relation without a `+` prefix, as in `constraint { x ge 3 }`, was dropped
+  without an error. It is now added, in `constraint` and in the `enforceIf`
+  family. `+(x ge 3)` still adds it once.
 
 ## [0.1.0] - 2026-04-19
 
