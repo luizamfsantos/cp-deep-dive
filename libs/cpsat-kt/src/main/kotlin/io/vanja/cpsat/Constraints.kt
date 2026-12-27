@@ -310,27 +310,21 @@ public fun CpModel.lexLeq(vars1: List<IntVar>, vars2: List<IntVar>) {
     }
     val n = vars1.size
     if (n == 0) return
-    // Introduce booleans: eqPrefix[i] = "all entries 0..i-1 are equal".
-    // At position i: either eqPrefix[i] is false (we've already diverged with vars1 < vars2),
-    // or eqPrefix[i] is true and vars1[i] ≤ vars2[i].
-    // Recurrence: eqPrefix[0] = 1; eqPrefix[i+1] = eqPrefix[i] AND (vars1[i] == vars2[i]).
+    // eqPrefix[i] ⇔ "vars1[0 until i] == vars2[0 until i]".
     val eqPrefix = (0..n).map { boolVar("__lexEq$it") }
-    // eqPrefix[0] == 1
     constraint { +(eqPrefix[0] eq 1L) }
     for (i in 0 until n) {
-        // When eqPrefix[i] is true: vars1[i] ≤ vars2[i]
-        val b = eqPrefix[i]
-        val cLe = toJava().addLessOrEqual(vars1[i].java, vars2[i].java)
-        cLe.onlyEnforceIf(b.java)
-        // eqPrefix[i+1] is true iff eqPrefix[i] is true AND vars1[i] == vars2[i].
-        val bNext = eqPrefix[i + 1]
-        // bNext => eqPrefix[i] AND vars1[i] == vars2[i]
-        val cEq = toJava().addEquality(vars1[i].java, vars2[i].java)
-        cEq.onlyEnforceIf(bNext.java)
-        toJava().addImplication(bNext.java, b.java)
-        // If eqPrefix[i] is true and vars1[i] < vars2[i], then subsequent bNext must be false.
-        // We encode: (eqPrefix[i] AND vars1[i] != vars2[i]) => NOT bNext.
-        // Equivalently: if bNext then vars1[i] == vars2[i] (already above).
+        val here = eqPrefix[i]
+        val next = eqPrefix[i + 1]
+        // While the prefixes are equal, position i may not go up.
+        toJava().addLessOrEqual(vars1[i].java, vars2[i].java).onlyEnforceIf(here.java)
+        // next ⇒ here AND vars1[i] == vars2[i].
+        toJava().addImplication(next.java, here.java)
+        toJava().addEquality(vars1[i].java, vars2[i].java).onlyEnforceIf(next.java)
+        // here AND NOT next ⇒ vars1[i] < vars2[i]. Without this the solver could
+        // clear `next` on a tie and leave the remaining positions unconstrained.
+        toJava().addLessThan(vars1[i].java, vars2[i].java)
+            .onlyEnforceIf(arrayOf(here.java, next.notLiteral()))
     }
 }
 

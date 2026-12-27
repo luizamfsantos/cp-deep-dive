@@ -1,5 +1,6 @@
 package io.vanja.cpsat
 
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -190,6 +191,20 @@ class GlobalsSpec : StringSpec({
         }
         val res = model.solveBlocking { randomSeed = 42 }
         res shouldBe SolveResult.Infeasible
+    }
+
+    "lexLeq agrees with lexicographic order on every pair of sequences" {
+        val sequences = (0L..2L).flatMap { a -> (0L..2L).flatMap { b -> (0L..2L).map { c -> listOf(a, b, c) } } }
+        fun lexCompare(l: List<Long>, r: List<Long>): Int =
+            l.zip(r).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0
+
+        for (left in sequences) {
+            for (right in sequences) {
+                val model = cpModel { lexLeq(left.map { constant(it) }, right.map { constant(it) }) }
+                val feasible = model.solveBlocking { numSearchWorkers = 1 } != SolveResult.Infeasible
+                withClue("$left <=lex $right") { feasible shouldBe (lexCompare(left, right) <= 0) }
+            }
+        }
     }
 
     "allDifferent distinct values" {
