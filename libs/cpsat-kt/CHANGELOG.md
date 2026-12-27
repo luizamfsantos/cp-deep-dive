@@ -4,6 +4,12 @@ All notable changes to `cpsat-kt` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `lexLeq` constrained only the first position: after a tie the solver could
+  leave the remaining positions free, so `[1, 3] <= [1, 0]` was accepted.
+
 ## [0.1.0] - 2026-04-19
 
 Initial release. API is experimental -- expect breaking changes in 0.x.

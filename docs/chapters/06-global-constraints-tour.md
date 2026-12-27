@@ -413,20 +413,22 @@ fun CpModel.inverse(f: List<IntVar>, g: List<IntVar>) {
 
 Five identical nurses on the same schedule are interchangeable — every feasible solution has `5! = 120` trivially-symmetric twins. To collapse the symmetry, force their schedule arrays into lexicographic order.
 
+CP-SAT has no native constraint for this, so both languages post a boolean encoding. Let `eq[i]` mean "the first `i` entries are equal":
+
+- `eq[0]` is true, and `eq[i+1] ⇔ eq[i] AND a[i] == b[i]`;
+- while `eq[i]` holds, `a[i] <= b[i]`.
+
+The `⇔` matters. With only `eq[i+1] ⇒ ...` the solver may declare the prefixes different on a tie, and every later position is then unconstrained.
+
 ```python
+# apps/py-cp-sat/ch06-globals/src/py_cp_sat_ch06/lex_leq.py
 for n in range(N - 1):
-    model.AddLexicographicLessEqual(schedule[n], schedule[n + 1])
+    add_lex_less_equal(model, schedule[n], schedule[n + 1])
 ```
 
 ```kotlin
 // libs/cpsat-kt/src/main/kotlin/io/vanja/cpsat/Constraints.kt
-fun CpModel.lexLeq(a: List<IntVar>, b: List<IntVar>) {
-    require(a.size == b.size) { "lexLeq: arrays must have same length" }
-    javaModel.addLexicographicLessEqual(
-        a.map { it.toJava() }.toTypedArray(),
-        b.map { it.toJava() }.toTypedArray(),
-    )
-}
+for (n in 0 until N - 1) lexLeq(schedule[n], schedule[n + 1])
 ```
 
 *Why it matters.* Without lex ordering the solver explores all 120 permutations as distinct search tree nodes. With lex ordering it explores one. For larger groups (say 20 interchangeable nurses) the speedup is exponential.
@@ -538,7 +540,7 @@ And matching unit tests in `libs/cpsat-kt/src/test/kotlin/io/vanja/cpsat/Constra
 | `Element` | `model.AddElement(idx, values, target)` | `element(idx, values, target)` |
 | `Automaton` | `model.AddAutomaton(vars, q0, F, transitions)` | `automaton(...)` with `Transition` data class |
 | `Inverse` | `model.AddInverse(f, g)` | `inverse(f, g)` |
-| `LexLeq` | `model.AddLexicographicLessEqual(a, b)` | `lexLeq(a, b)` |
+| `LexLeq` | `add_lex_less_equal(model, a, b)` (hand-written, §6.6) | `lexLeq(a, b)` |
 | `Reservoir` | `model.AddReservoirConstraint(times, deltas, actives, lo, hi)` | `reservoir(times, deltas, actives, lo, hi)` |
 
 **Key insight.** *A global constraint is always at least as tight as its decomposition, and usually much tighter.* If you find yourself writing a manual decomposition of a pattern that has a global (e.g. "at most 3 consecutive Ns" via pairwise booleans), stop and use the global. The solver will thank you with orders of magnitude less search.
@@ -669,7 +671,7 @@ In Python, `values[idx]` with `idx` being a Python int would just look up the va
 
 </details>
 
-**Q5.** A schedule has 20 interchangeable nurses. You add `AddLexicographicLessEqual` on consecutive pairs. How much does the search tree shrink (order of magnitude)?
+**Q5.** A schedule has 20 interchangeable nurses. You add a lexicographic ≤ on consecutive pairs. How much does the search tree shrink (order of magnitude)?
 
 <details><summary>Answer</summary>
 
