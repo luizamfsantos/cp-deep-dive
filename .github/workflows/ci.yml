@@ -2,12 +2,13 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
   python:
     name: Python (py-cp-sat + py-api)
-    runs-on: macos-14
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
 
   kotlin:
     name: Kotlin (cpsat-kt + kt-cp-sat + kt-api)
-    runs-on: macos-14
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -78,11 +79,12 @@ jobs:
             apps/web/package-lock.json
             apps/shared/package-lock.json
 
-      - name: apps/web — install + typecheck + build
+      - name: apps/web — install + typecheck + test + build
         working-directory: apps/web
         run: |
           npm ci
           npm run typecheck
+          npm test
           npm run build
 
       - name: apps/shared — install + validate OpenAPI
